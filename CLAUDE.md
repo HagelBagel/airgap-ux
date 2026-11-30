@@ -59,7 +59,8 @@ From `.github/prompts/system.prompt.md`, `.windsurf/skills/implement-feature/SKI
 
 - Branches: `<type>/<planning-id>-<short-slug>` (e.g. `feat/lpm-001-select-vault-action`; types `feat` / `fix` / `chore`). Branch from a clean, up-to-date `main`. Propose the `git checkout -b` command for approval before running it.
 - Commits: `feat(lpm-001-a): ...`. PRs target `main`, and the body references the issue (`Closes #N`). Issue drafts live in `.github/generated-issues/`.
-- Before implementing, read the issue's acceptance criteria and the relevant ADRs in `docs/adr/`. Outline tests before writing code.
+- Before implementing, read the issue's acceptance criteria and the relevant ADRs in `docs/adr/`.
+- **Tasks assigned to the owner** (Christian): he writes the code, Claude reviews and advises; don't write it for him unless he asks. Each task must fit one 1–2 hour sitting and end with commit, push and (preferably) merge, so no sitting starts with "where was I". If an issue doesn't fit, propose splitting or re-scoping it before he starts. He codes the functionality first and writes the tests after, so don't push test-first on his tasks. Until he finishes the testing learning module (mid-January 2027) his tests stay rudimentary, possibly just a scaffold: a merge needs the existing suite to pass, not full coverage of the new code. Point out important missing tests in review and log them in `docs/shortcuts.md`.
 - After implementing a feature, append a dated entry to `notes/progress.md` (files changed, key decisions, next steps) and tick the matching item in `notes/task-list.md`.
 - Don't implement follow-on work you discover along the way on the same branch. Add it to `notes/task-list.md` and raise it with the user.
 
