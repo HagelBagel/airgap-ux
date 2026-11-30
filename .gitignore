@@ -32,3 +32,6 @@ test_media
 *.avi
 *.mkv
 AirGapUX.code-workspace
+
+# draw.io backups
+*.drawio.bkp
