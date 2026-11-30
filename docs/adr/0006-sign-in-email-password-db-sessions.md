@@ -29,7 +29,7 @@ The constraints:
 
 - On sign-in the server creates a new session: 32 random bytes, sent to the browser base64url-encoded. The database stores only the **SHA-256 of the token**, so a database leak or backup does not contain usable sessions.
 - Cookie: `__Host-session`, `HttpOnly; Secure; SameSite=Strict; Path=/`, no `Domain`. The `__Host-` prefix makes the browser reject the cookie unless it is `Secure`, has `Path=/` and has no `Domain`, so a subdomain cannot set or overwrite it.
-- Lifetime: a session expires after **7 days without use** and **30 days after sign-in** at the latest. `last_seen_at` is updated at most once an hour, so reading a session does not write to the database on every request.
+- Lifetime: a session expires after **7 days without use** and **30 days after sign-in** at the latest. `last_seen_at` is updated at most once an hour, so reading a session does not write to the database on every request. `expires_at` holds the single deadline the lookup checks: sign-in sets it to `now() + 7 days`, and each hourly bump sets it to `least(now() + 7 days, created_at + 30 days)`, so use extends a session but never past the absolute limit.
 - A new session is always created on sign-in, never reused, which rules out session fixation.
 - Revocation: sign-out deletes the session row. A password change or reset deletes every session for that User. Expired rows are deleted when they are looked up and by a periodic `DELETE … WHERE expires_at < now()`.
 
