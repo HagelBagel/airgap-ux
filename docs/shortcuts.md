@@ -1,0 +1,46 @@
+Think of `shortcuts.md` as a list of debts you're taking on knowingly. Every time you do something the simple way because you don't know the proper way yet, or because its module hasn't come up, you write one entry. That way you can build with what you understand today without pretending it's finished, and without having to remember later where the weak spots are.
+
+**What goes in it:** deliberate simplifications that you'd do differently once you know more. Three things don't belong there:
+
+- **Features you haven't built yet.** Those go on the roadmap.
+- **Bugs.** Something that doesn't work is a bug, not a shortcut.
+- **Considered decisions.** If you weighed the options and chose one, that's an ADR. A shortcut is a decision you haven't really made yet.
+
+**Each entry has four parts:** what you did, why it's naive (or a question, if you don't know yet), which block resolves it, and the date. Write it at the moment you take the shortcut, not afterwards. If you don't know what the proper solution looks like, write that down as a question. Those questions often end up being the most useful entries.
+
+Here's an example, sorted by the block that resolves each entry:
+
+```markdown
+# Shortcuts
+
+Known simplifications, taken on purpose. Fixed in the refactor pass of the block that resolves them.
+
+## Security (30 Nov – 20 Dec)
+- **No ownership check on projects.** Any signed-in user can open any project by changing the id in the URL. Should check the project belongs to the user — on every route, or in one place? (30 Nov)
+- **Deleting a project leaves the transcripts behind.** Rows stay in the transcripts table. Cascade delete, or soft delete for an undo window? Matters for GDPR. (30 Nov)
+
+## AI features (4 Jan – 7 Feb)
+- **JTBD prompt is one long string inside the route handler.** No structured output, no evals; I check results by eye. (2 Dec)
+
+## Accessibility (by 17 Jan)
+- **Tag picker is a custom dropdown.** Mouse only; can't be reached or operated by keyboard. Native element or ARIA combobox? (3 Dec)
+
+## Testing (8 Feb – 7 Mar)
+- **Upload flow has no tests.** Checked by hand with two sample files. Acceptance criteria are in the task description. (1 Dec)
+
+## Trade-offs and debugging (8 Mar – 11 Apr)
+- **Upload is processed inside the request.** A large transcript may time out. Background job? Not sure yet. (1 Dec)
+- **Errors are only logged to the console.** Nothing tells me when something breaks in production. (1 Dec)
+
+## Already-learned topics (next refactor pass)
+- **Tags are stored as a comma-separated string on the transcript row.** I know this should be a join table; skipped it to get tagging working. (2 Dec)
+
+## Resolved
+- ~~Passwords compared in plain text~~ → hashed with argon2, see ADR-007. (fixed 8 Dec)
+```
+
+**How to use it at the end of a block:** go through that block's section. For each entry, either fix it, consciously accept it ("fine for a single-user app," and move it to Resolved with that reason), or keep it for later. If the fix involved a real choice, such as cascade versus soft delete, write an ADR and link to it from the Resolved line.
+
+**Two rules keep it honest.** First, an entry in the security or personal data sections can't wait for its block if real researchers' data is going into the app. Fix it before anyone outside tries the app. Second, if the list grows faster than you resolve it, the slices are too big. Make them smaller.
+
+Over time, the Resolved section becomes a record of what you learned, entry by entry, and that's useful material for interviews.
