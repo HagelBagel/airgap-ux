@@ -34,6 +34,11 @@
 - [x] Enforce same-project links in the schema with `project_id` on child tables and composite foreign keys (HFP-006, decided 2026-11-10, ADR 0004 consequences). Migration `20261110133029_project_scoped_foreign_keys.sql`; verified that all nine cross-project links are rejected
 - [ ] Deleting a User or Project fails once a Participant has Segments (found 2026-11-10 in HFP-006; also true before that migration). The delete cascades to `participants`, but `segments.participant_id` is `NO ACTION` and Postgres checks it before the cascade through `transcripts` has removed the segments. ADR 0004 says this case is "resolved within the same delete", which is not true today. Likely fix: make that FK `DEFERRABLE INITIALLY DEFERRED`, so it is checked at commit (a lone participant delete is still blocked). Add a test that deletes a Project with a spoken segment
 - [ ] When writes for transcripts, segments, excerpts, ratings and links are added: the API passes the Project's `project_id` on every insert (after checking the user owns that Project)
+- [ ] Sign-in (HFP-025, #48; ADR 0006). Agreed 2026-12-02: done in two parts, so the app keeps working while sign-in is built
+  - [x] Part 1: session middleware reads `__Host-session`; no cookie or an invalid token → dev User (temporary) (2026-12-03)
+  - [ ] Wire the middleware into the routes (Option B: routes read `c.get('userId')`, `currentUserId` leaves `ProjectRoutesDeps`)
+  - [ ] Sign-in route `/api/auth/sign-in` sets the cookie (ADR 0006)
+  - [ ] Part 2: no valid session → 401; remove `DEV_USER_ID` (`config.ts` and its tests, `.env`/`.env.example`, seed)
 - [ ] Update notes/project-brief.md to the new scope
 - [ ] Fill in root `GLOSSARY.md`. Created in HFP-004 with User and Project only; still missing: transcript, segment, speaker, tag, insight, evidence, job card, desired outcome, opportunity score, tension
 - [ ] Add segment ID + offsets to the domain `Evidence` type; worker returns them instead of word-overlap matching (ADR 0004)
