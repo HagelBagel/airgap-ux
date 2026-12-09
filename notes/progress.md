@@ -630,6 +630,21 @@ CSS correctly code-split: `ResearchDashboard-*.css` (11.5 kB) emitted separately
 ### Next steps
 - Run `/agent-pipeline` on the 11 `ready-for-agent` issues; review after the first one or two whether the A1/A2 split pays off.
 
+## 2026-12-09 — HFP-009: render transcript highlights without v-html (#32)
+
+### Files changed
+- `src/domain/transcript/splitHighlights.ts` (new): pure `splitHighlights(text, needles)` that returns `{ text, highlighted }` segments. Case-insensitive, regex characters matched literally, empty needles ignored, overlapping and adjacent matches merged so no text appears twice.
+- `src/components/ResearchWorkbench.vue`: no `v-html` left. Each transcript block renders `splitHighlights` segments as text nodes, with `<mark class="highlight-active">` around matches. A template comment explains why the `<p>` contents stay on one line (whitespace between the nodes would show as spaces).
+- Specs: `src/components/ResearchWorkbench.highlight.spec.ts` (markup in a transcript stays literal text, the active card's evidence is wrapped in `<mark>`) and `src/domain/transcript/splitHighlights.spec.ts` (10 cases).
+
+### Key decisions
+- Matching is now fully case-insensitive. The old code only highlighted when a case-sensitive `includes` matched first, then used a `gi` regex.
+- Built through the agent pipeline: A1 tests, A2 implementation, A3 review with one fix round (S2 comment, S4 extraction, P2 specs) plus a comment fix.
+
+### Next steps
+- `scrollToEvidence` is still case-sensitive (added to `notes/task-list.md`).
+- HFP-022 (#45) and HFP-023 (#46) touch the same template and wait for this PR.
+
 ## 2026-12-09 — HFP-017: job card sliders show stale values after a merge (#40)
 
 ### Files changed

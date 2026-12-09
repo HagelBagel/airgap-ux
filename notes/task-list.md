@@ -66,10 +66,11 @@ The app is called **AirGap UX**, not "Sovereign JTBD", and must not use the bran
 
 ## ResearchWorkbench follow-ups (found 2026-10-26)
 
-- [ ] Remove `v-html` from transcript rendering: transcript and evidence text are inserted as raw HTML (XSS risk once researchers upload transcripts). Render highlights as text nodes instead
+- [x] Remove `v-html` from transcript rendering: transcript and evidence text are inserted as raw HTML (XSS risk once researchers upload transcripts). Render highlights as text nodes instead (HFP-009, #32)
 - [ ] Make the "Create Card" floating menu keyboard-accessible (currently mouse-selection only; WCAG 2.2 AA)
 - [ ] Replace hard-coded colours in `ResearchWorkbench.vue` with tokens from `src/styles/tokens.css`
 - [ ] Decide whether to bring back the "Desired Outcomes / N outcomes" heading that the stub in `a6876f9` added
+- [ ] Click-to-scroll (`scrollToEvidence`) still matches evidence case-sensitively with `includes`, so it can miss a block that the highlight (case-insensitive since HFP-009) marks. Use `splitHighlights` or the same matching rule (found 2026-12-09 in HFP-009)
 
 ## Analysis re-entry bug (found 2026-11-05)
 
