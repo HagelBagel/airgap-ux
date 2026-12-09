@@ -1,6 +1,6 @@
 # AirGap UX
 
-UX researchers turn interview transcripts into tagged quotes, insights and scored Jobs-to-be-Done job cards.
+UX researchers turn interview transcripts into tagged quotes, insights and scored Jobs-to-be-Done Job cards.
 
 ## Language
 
@@ -9,7 +9,7 @@ A signed-in researcher. A User owns Projects.
 _Avoid_: Account, researcher (as a data term), member
 
 **Project**:
-The unit of research a User opens and works in; every Transcript, Tag, Insight and Job Card belongs to exactly one Project.
+The unit of research a User opens and works in; every Transcript, Tag, Insight and Job card belongs to exactly one Project.
 _Avoid_: Vault, workspace, study, folder
 
 **Transcript**:
@@ -17,7 +17,7 @@ The text of one interview, stored as uploaded and never edited. A changed file i
 _Avoid_: Document, recording, file (as a data term)
 
 **Segment**:
-One speaker's turn in a Transcript, created once by the parser on upload. Has an order, one Participant (or none) and the text exactly as written.
+One speaker's turn in a Transcript, created once by the parser on upload (target; today the client parses). Has an order, one Participant (or none) and the text exactly as written.
 _Avoid_: Utterance, line, turn
 
 **Participant**:
@@ -41,7 +41,7 @@ The Excerpts that back an Outcome rating, so a human can check a score against w
 _Avoid_: Proof, source, citation
 
 **Job card**:
-One Desired outcome in a Project, with one Outcome rating per Participant. Its origin is `ai` or `manual`. The researcher's slider changes are stored as overrides next to the computed values, not over the AI's ratings.
+One Desired outcome in a Project, with one Outcome rating per Participant. Its origin (target) is `ai` or `manual`. The researcher's slider changes are stored as overrides next to the computed values, not over the AI's ratings.
 _Avoid_: Card (alone), JTBD item
 
 **Desired outcome**:
@@ -53,7 +53,7 @@ One Participant's Importance and Satisfaction (each 1-10) for one Job card, with
 _Avoid_: Score (for the input), speaker outcome
 
 **Opportunity score**:
-`Importance + max(Importance - Satisfaction, 0)`, from the average Importance and Satisfaction of a Job card.
+`Importance + max(Importance - Satisfaction, 0)`, from the Job card's Importance and Satisfaction (the override if set, otherwise the average of its Outcome ratings).
 _Avoid_: Priority, rank
 
 **Tension**:
@@ -64,7 +64,9 @@ _Avoid_: Conflict, disagreement, variance
 
 Target is the ADR 0004 term. Follow-ups are in `notes/task-list.md`.
 
-- **Participant vs speaker**: `SpeakerSegment.speakerId`, `SpeakerOutcome` in `src/domain/types.ts`. Target: Participant, Segment, Outcome rating.
-- **Excerpt vs Evidence/quote**: `Evidence` is free text plus `speakerId`, matched to Segments by word overlap. Target: Evidence is a set of Excerpts with a segment ID and offsets.
-- **Stored vs computed scores**: `JobCard` stores `averageImportance`, `averageSatisfaction`, `opportunityScore` and `hasTension`, and the sliders overwrite the averages. Target: compute them from Outcome ratings; sliders write overrides.
-- **Tag, Insight, Excerpt, Transcript version** do not exist in the code yet.
+- **Participant vs speaker**: `SpeakerSegment.speakerId`, `SpeakerOutcome` in `src/domain/types.ts`. Target: `participantId`, Segment, Outcome rating.
+- **Excerpt vs Evidence/quote**: `Evidence` is free text plus `speakerId`, matched to Segments by word overlap. Target: Evidence is a set of Excerpts with a segment ID and offsets (HFP-014, #37).
+- **Stored vs computed scores**: `JobCard` stores `averageImportance`, `averageSatisfaction`, `opportunityScore` and `hasTension`, and the sliders overwrite the averages. Target: compute them from Outcome ratings; sliders write overrides (HFP-015, #38).
+- **Origin vs edited flag**: the code has `JobCard.hasBeenManuallyEdited` (set for manual, merged and slider-edited cards). Target: `origin` (`ai` | `manual`).
+- **Segment creation**: today the client parses the transcript; target is the server parsing once on upload (ADR 0004).
+- **Not in the code yet**: Transcript (`ResearchProject` holds `segments` directly), Transcript version, Excerpt, Tag, Insight.

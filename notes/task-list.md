@@ -40,7 +40,7 @@
   - [ ] Sign-in route `/api/auth/sign-in` sets the cookie (ADR 0006)
   - [ ] Part 2: no valid session → 401; remove `DEV_USER_ID` (`config.ts` and its tests, `.env`/`.env.example`, seed)
 - [ ] Update notes/project-brief.md to the new scope
-- [ ] Fill in root `GLOSSARY.md`. Created in HFP-004 with User and Project only; still missing: transcript, segment, speaker, tag, insight, evidence, job card, desired outcome, opportunity score, tension
+- [x] Fill in root `GLOSSARY.md`. Created in HFP-004 with User and Project only; still missing: transcript, segment, speaker, tag, insight, evidence, job card, desired outcome, opportunity score, tension
 - [ ] Add segment ID + offsets to the domain `Evidence` type; worker returns them instead of word-overlap matching (ADR 0004)
 - [ ] Rework `mergeCards` to ADR 0004's merge rule (primary card's rating per participant wins) and compute averages from ratings, not from card averages
 - [ ] Later: move excerpts from an old transcript version to a new one (re-anchor by exact text, flag misses for review)
@@ -104,10 +104,10 @@ The same applies to any other change to a card's averages that doesn't come from
 
 ## HFP-020: Align code with glossary terms
 
-- [x] Fill in `GLOSSARY.md`
-- [ ] Rename `speakerId` / `SpeakerSegment` / `SpeakerOutcome` to Participant / Segment / Outcome rating (`src/domain/types.ts` and users)
-- [ ] Give `Evidence` a segment ID and offsets (Excerpt), per ADR 0004 and ADR 0003
-- [ ] Stop storing averages, `opportunityScore` and `hasTension` on `JobCard`; compute them, and let the sliders write overrides
+- [ ] Rename `speakerId` to `participantId`, `SpeakerSegment` to Segment and `SpeakerOutcome` to Outcome rating (`src/domain/types.ts` and users)
+- [ ] Replace `JobCard.hasBeenManuallyEdited` with `origin` (`ai` | `manual`), per ADR 0004
+- Evidence with segment ID and offsets: see the existing item "Add segment ID + offsets to the domain `Evidence` type" (HFP-014, #37)
+- Computed averages and slider overrides: see the existing item "Rework `mergeCards` ..." (HFP-015, #38)
 
 ## LPM-001: Select a Vault Folder
 
