@@ -20,7 +20,6 @@
 | Category | Packages |
 |---|---|
 | Runtime | `vue`, `vue-router`, `pinia`, `@xenova/transformers`, `idb` |
-| PWA / Offline | `vite-plugin-pwa`, `workbox-window` (installed with `--legacy-peer-deps` due to Vite 8 peer conflict) |
 | Linting / Formatting | `eslint`, `prettier`, `eslint-config-prettier`, `eslint-plugin-vue`, `@typescript-eslint/parser`, `@typescript-eslint/eslint-plugin` |
 | Testing | `vitest`, `@vue/test-utils`, `jsdom`, `playwright` |
 | Playwright browsers | Chromium (147.0.7727.15), Chrome Headless Shell, FFmpeg |
@@ -658,3 +657,16 @@ CSS correctly code-split: `ResearchDashboard-*.css` (11.5 kB) emitted separately
 
 ### Next steps
 - Three follow-ups in `notes/task-list.md`: `hasTension` not recomputed in `updateCardScore`, the sync assumption once saving is async, and a misplaced comment in `JobCard.vue`.
+
+## 2026-12-09 - HFP-019: remove vite-plugin-pwa (#42)
+
+### Files changed
+- `package.json`, `package-lock.json`: removed `vite-plugin-pwa` and `workbox-window` (never configured or imported; peer conflict with Vite 8).
+- `CLAUDE.md`: dropped the plugin from the Placeholders note.
+- `notes/task-list.md`: ticked the item.
+
+### Key decisions
+- Removed rather than configured, since offline support is no goal after ADR 0001.
+
+### Next steps
+- None.

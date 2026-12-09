@@ -61,7 +61,7 @@ The app is called **AirGap UX**, not "Sovereign JTBD", and must not use the bran
 
 - [x] Fix `ResearchWorkbench.vue` import of `./JobCardsTable.vue` (restored the pre-`a6876f9` component)
 - [x] Fix `vue-tsc -b` error: `test` key rejected in `vite.config.ts` (the `showDirectoryPicker` error went away with the vault code in HFP-004). Checked 2026-11-18: `npx vue-tsc -b` exits 0
-- [ ] Resolve `vite-plugin-pwa` peer conflict with Vite 8 (npm needs `--legacy-peer-deps`)
+- [x] Resolve `vite-plugin-pwa` peer conflict with Vite 8 (npm needs `--legacy-peer-deps`)
 - [ ] Upgrade the frontend from Vitest 4 to Vitest 5 so it matches `server/` (found 2026-11-06 in HFP-005). Check `.windsurf/skills/vitest-4-reference.md` and the write-unit-test skill for anything version-specific
 
 ## ResearchWorkbench follow-ups (found 2026-10-26)
