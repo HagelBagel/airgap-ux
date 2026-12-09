@@ -21,7 +21,7 @@ One speaker's turn in a Transcript, created once by the parser on upload (target
 _Avoid_: Utterance, line, turn
 
 **Participant**:
-A person in a Project's interviews, identified by a pseudonymous label ("P3") and an optional real display name (personal data). Segments point to a Participant; the label as written in the file stays on the Segment as `speaker_label`. In the code this is still `speakerId`.
+A person in a Project's interviews, identified (target) by a pseudonymous label ("P3") and an optional real display name (personal data). Segments point to a Participant; the label as written in the file stays on the Segment as `speaker_label` (target). In the code this is still `speakerId`.
 _Avoid_: Speaker, interviewee, respondent
 
 **Excerpt**:
@@ -41,7 +41,7 @@ The Excerpts that back an Outcome rating, so a human can check a score against w
 _Avoid_: Proof, source, citation
 
 **Job card**:
-One Desired outcome in a Project, with one Outcome rating per Participant. Its origin (target) is `ai` or `manual`. The researcher's slider changes are stored as overrides next to the computed values, not over the AI's ratings.
+One Desired outcome in a Project, with one Outcome rating per Participant. Its origin (target) is `ai` or `manual`. The researcher's slider changes are (target) stored as overrides next to the computed values, not over the AI's ratings.
 _Avoid_: Card (alone), JTBD item
 
 **Desired outcome**:
@@ -49,7 +49,7 @@ What a person wants to achieve or improve, as written in a Job card's descriptio
 _Avoid_: Need, goal, requirement
 
 **Outcome rating**:
-One Participant's Importance and Satisfaction (each 1-10) for one Job card, with the Excerpts that back it. Averages, Opportunity score and Tension are computed from these, never stored.
+One Participant's Importance and Satisfaction (each 1-10) for one Job card, with the Excerpts that back it. Averages, Opportunity score and Tension are (target) computed from these, never stored.
 _Avoid_: Score (for the input), speaker outcome
 
 **Opportunity score**:
@@ -66,7 +66,7 @@ Target is the ADR 0004 term. Follow-ups are in `notes/task-list.md`.
 
 - **Participant vs speaker**: `SpeakerSegment.speakerId`, `SpeakerOutcome` in `src/domain/types.ts`. Target: `participantId`, Segment, Outcome rating.
 - **Excerpt vs Evidence/quote**: `Evidence` is free text plus `speakerId`, matched to Segments by word overlap. Target: Evidence is a set of Excerpts with a segment ID and offsets (HFP-014, #37).
-- **Stored vs computed scores**: `JobCard` stores `averageImportance`, `averageSatisfaction`, `opportunityScore` and `hasTension`, and the sliders overwrite the averages. Target: compute them from Outcome ratings; sliders write overrides (HFP-015, #38).
-- **Origin vs edited flag**: the code has `JobCard.hasBeenManuallyEdited` (set for manual, merged and slider-edited cards). Target: `origin` (`ai` | `manual`).
+- **Stored vs computed scores**: `JobCard` stores `averageImportance`, `averageSatisfaction`, `opportunityScore` and `hasTension`, and the sliders overwrite the averages. Target: compute them from Outcome ratings; sliders write overrides. Computing from ratings is HFP-015 (#38); the slider overrides are a separate follow-up in `notes/task-list.md`.
+- **Origin vs edited flag**: the code has `JobCard.hasBeenManuallyEdited` (set for manual and merged cards). Target: `origin` (`ai` | `manual`).
 - **Segment creation**: today the client parses the transcript; target is the server parsing once on upload (ADR 0004).
 - **Not in the code yet**: Transcript (`ResearchProject` holds `segments` directly), Transcript version, Excerpt, Tag, Insight.
