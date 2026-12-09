@@ -42,10 +42,8 @@
     "prettier-plugin-sql": "^0.20.0",
     "typescript": "~6.0.2",
     "vite": "^8.0.10",
-    "vite-plugin-pwa": "^1.2.0",
     "vitest": "^4.1.5",
     "vue-eslint-parser": "^10.4.0",
-    "vue-tsc": "^3.2.7",
-    "workbox-window": "^7.4.0"
+    "vue-tsc": "^3.2.7"
   }
 }

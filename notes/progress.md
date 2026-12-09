@@ -685,3 +685,16 @@ CSS correctly code-split: `ResearchDashboard-*.css` (11.5 kB) emitted separately
 ### Next steps
 - Open finding: the privacy bullet allows an opt-in AI provider but still says "no … cloud AI APIs"; CLAUDE.md has the same absolute wording. Align both with ADR 0003's conditions (EU, DPA, updated privacy notice, grounding evals).
 - Owner reviews the wording.
+
+## 2026-12-09 - HFP-019: remove vite-plugin-pwa (#42)
+
+### Files changed
+- `package.json`, `package-lock.json`: removed `vite-plugin-pwa` and `workbox-window` (never configured or imported; peer conflict with Vite 8).
+- `CLAUDE.md`: dropped the plugin from the Placeholders note.
+- `notes/task-list.md`: ticked the item.
+
+### Key decisions
+- Removed rather than configured, since offline support is no goal after ADR 0001.
+
+### Next steps
+- The HFP-019 criterion "`npm run build` passes" is not met: `vue-tsc -b` fails with pre-existing readonly-type errors (see HFP-027 in `notes/task-list.md`).

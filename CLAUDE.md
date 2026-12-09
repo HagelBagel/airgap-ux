@@ -42,7 +42,7 @@ npm run code-quality   # type-check + lint + test (run before committing)
 
 **Routing / vault.** Hash-history router (`src/router/index.ts`). `/` is `HomeView` (vault selection); `/dashboard` has `meta.requiresVault` and redirects to `/` unless `useVaultStore().activeVault` is set. The vault uses the File System Access API (`showDirectoryPicker({ mode: 'readwrite' })`).
 
-**Placeholders.** `src/stores/processing.ts`, `src/stores/researchProject.ts`, `src/services/storage/indexedDb.ts`, and `src/services/storage/repositories.ts` are empty scaffold files. IndexedDB persistence (`idb`) is not wired up yet. `vite-plugin-pwa` is installed but not configured in `vite.config.ts`.
+**Placeholders.** `src/stores/processing.ts`, `src/stores/researchProject.ts`, `src/services/storage/indexedDb.ts`, and `src/services/storage/repositories.ts` are empty scaffold files. IndexedDB persistence (`idb`) is not wired up yet.
 
 ## Hard constraints
 
