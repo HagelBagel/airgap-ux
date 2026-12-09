@@ -17,7 +17,7 @@ History: the first version of this brief described a local-first, air-gapped PWA
 
 Say it this way, and no stronger:
 
-* Data is stored only in our own API and Postgres, hosted in the EU. No third party stores or processes it except our EU hosting provider (still to be chosen; ADR 0001 lists Hetzner, Scaleway and Neon as candidates). No third-party analytics, trackers or cloud AI APIs.
+* Data is stored only in our own API and Postgres, hosted in the EU. No third party stores or processes it except our EU hosting provider (still to be chosen; ADR 0001 lists Hetzner, Scaleway and Neon as candidates) or an AI provider the user explicitly opts into (ADR 0003). No third-party analytics, trackers or cloud AI APIs.
 * Transcripts are uploaded to our API but, by default, never sent to a model provider. AI analysis runs in the browser; only its results (Job cards and their Evidence links) are saved. Any server-side provider is opt-in (ADR 0003).
 * Collect only what a feature needs. Document new personal data before shipping it. A User's or Project's data can be deleted for real.
 * We no longer claim "100% local" or "zero data transfer". That belonged to the retired air-gapped design.
@@ -60,8 +60,8 @@ With several Participants, Importance and Satisfaction are averaged. **Tension**
 
 * **Job cards table** with an **Evidence panel** per card.
 * **Tension badge** on Job cards in Tension (rule in section 3).
-* **Model progress** during download and warm-up. Models load `fp16` or quantized, and the UI shows a clear message when WebGPU is missing.
-* **Regression fixture:** one sample transcript must give an expected Job card draft (the grounding evals in ADR 0003).
+* **Model progress** during download and warm-up. Models load `fp16` or quantized, and the UI shows a clear message when WebGPU is missing (target; not in the repo today).
+* **Regression fixture (target; not in the repo today):** one sample transcript must give an expected Job card draft (the grounding evals in ADR 0003).
 
 ## 6. Implementation note
 
