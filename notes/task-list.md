@@ -40,9 +40,9 @@
   - [ ] Sign-in route `/api/auth/sign-in` sets the cookie (ADR 0006)
   - [ ] Part 2: no valid session → 401; remove `DEV_USER_ID` (`config.ts` and its tests, `.env`/`.env.example`, seed)
 - [ ] Update notes/project-brief.md to the new scope
-- [ ] Fill in root `GLOSSARY.md`. Created in HFP-004 with User and Project only; still missing: transcript, segment, speaker, tag, insight, evidence, job card, desired outcome, opportunity score, tension
-- [ ] Add segment ID + offsets to the domain `Evidence` type; worker returns them instead of word-overlap matching (ADR 0004)
-- [ ] Rework `mergeCards` to ADR 0004's merge rule (primary card's rating per participant wins) and compute averages from ratings, not from card averages
+- [x] Fill in root `GLOSSARY.md`. Created in HFP-004 with User and Project only; still missing: transcript, segment, speaker, tag, insight, evidence, job card, desired outcome, opportunity score, tension
+- [ ] Add segment ID + offsets to the domain `Evidence` type; worker returns them instead of word-overlap matching (ADR 0004) (HFP-014, #37)
+- [ ] Rework `mergeCards` to ADR 0004's merge rule (primary card's rating per participant wins) and compute averages from ratings, not from card averages (HFP-015, #38)
 - [ ] Later: move excerpts from an old transcript version to a new one (re-anchor by exact text, flag misses for review)
 - [ ] Block 2: decide whether to remove participant names from `raw_text` / segment text on upload (ADR 0004 consequence)
 - [x] Clean up UI left over from the air-gapped design: subtitle, privacy badge, Settings button and `AppSettings.vue`; shared `AppHeader` with one `<h1>` per page (HFP-026, #50)
@@ -101,6 +101,14 @@ The same applies to any other change to a card's averages that doesn't come from
 - [ ] `updateCardScore` recomputes `opportunityScore` but not `hasTension` (`useResearchStore.ts:200-214`), so a slider change can leave the tension badge wrong
 - [ ] `JobCard.vue` calls `syncFromCard()` right after `updateCardScore` and relies on the store changing the card synchronously. Once saving goes through the API, an async `updateCardScore` would snap the slider back until the response arrives; keep the local change first (optimistic) or resync on the response
 - [ ] `JobCard.vue:32-34`: the comment about the pending debounce describes the watch but now sits above `syncFromCard`; move it to the watch
+
+## HFP-020: Align code with glossary terms
+
+- [ ] Rename `speakerId` to `participantId`, `SpeakerSegment` to Segment and `SpeakerOutcome` to Outcome rating (`src/domain/types.ts` and users)
+- [ ] Replace `JobCard.hasBeenManuallyEdited` with `origin` (`ai` | `manual`), per ADR 0004
+- [ ] Make the score sliders write `override_importance` / `override_satisfaction` instead of overwriting the averages (ADR 0004; HFP-015 only requires that an existing override still wins)
+
+Note: Evidence with segment ID and offsets is the existing item "Add segment ID + offsets to the domain `Evidence` type" (HFP-014, #37). Computing averages from ratings is the existing item "Rework `mergeCards` ..." (HFP-015, #38).
 
 ## LPM-001: Select a Vault Folder
 
