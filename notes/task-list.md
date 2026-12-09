@@ -102,6 +102,13 @@ The same applies to any other change to a card's averages that doesn't come from
 - [ ] `JobCard.vue` calls `syncFromCard()` right after `updateCardScore` and relies on the store changing the card synchronously. Once saving goes through the API, an async `updateCardScore` would snap the slider back until the response arrives; keep the local change first (optimistic) or resync on the response
 - [ ] `JobCard.vue:32-34`: the comment about the pending debounce describes the watch but now sits above `syncFromCard`; move it to the watch
 
+## HFP-020: Align code with glossary terms
+
+- [x] Fill in `GLOSSARY.md`
+- [ ] Rename `speakerId` / `SpeakerSegment` / `SpeakerOutcome` to Participant / Segment / Outcome rating (`src/domain/types.ts` and users)
+- [ ] Give `Evidence` a segment ID and offsets (Excerpt), per ADR 0004 and ADR 0003
+- [ ] Stop storing averages, `opportunityScore` and `hasTension` on `JobCard`; compute them, and let the sliders write overrides
+
 ## LPM-001: Select a Vault Folder
 
 Superseded by ADR 0001. The vault flow was removed in HFP-004 (#22); the code is archived at tag `archive/vault-flow`.
