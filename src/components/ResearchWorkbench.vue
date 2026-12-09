@@ -63,7 +63,7 @@ const floatingMenuPosition = ref({ x: 0, y: 0 })
 const selectedText = ref('')
 const selectedSpeakerId = ref('')
 
-// Split a block into plain and highlighted segments (rendered as text nodes, never as HTML)
+// Pick the active card's evidence and pass it to splitHighlights; the segments are rendered as text nodes, never as HTML
 function highlightSegments(text: string): HighlightSegment[] {
   const activeCard = activeCardId.value
     ? jobCards.value.find(card => card.id === activeCardId.value)
