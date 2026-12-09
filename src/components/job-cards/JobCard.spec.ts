@@ -126,4 +126,19 @@ describe('JobCard - Critical Logic', () => {
     expect(mockUpdateCardScore).toHaveBeenCalledTimes(1)
     expect(mockUpdateCardScore.mock.calls[0]![1]).toEqual({ importance: 8 })
   })
+
+  it('resyncs the untouched slider after a send that leaves the props unchanged', async () => {
+    const card = reactive(mockCard)
+    const wrapper = mount(JobCard, { props: { card } })
+    const importance = wrapper.find('#importance-test-card-1')
+    await importance.setValue(8)
+    await importance.setValue(7)
+    card.averageSatisfaction = 2
+    await nextTick()
+    vi.advanceTimersByTime(300)
+    await nextTick()
+
+    expect((wrapper.find('#satisfaction-test-card-1').element as HTMLInputElement).value).toBe('2')
+    expect(wrapper.find('.job-card__score-value').text()).toBe('12')
+  })
 })
