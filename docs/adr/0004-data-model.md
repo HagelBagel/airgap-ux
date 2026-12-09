@@ -4,6 +4,8 @@
 
 Accepted (2026-10-27). Migrations are written by hand from this ADR.
 
+Amended 2026-12-09: for issues labelled `ready-for-agent`, an agent may write the migration (rules in `.claude/skills/agent-pipeline/migrations.md`); the owner reviews it in the PR before merging. All other migrations are still written by the owner.
+
 ## Context
 
 [0001](0001-hosted-first-own-api-and-eu-postgres.md) moves data into our own EU Postgres. Today a project lives only in the Pinia store's memory, so there is no data to migrate.

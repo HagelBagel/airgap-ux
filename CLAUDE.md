@@ -10,7 +10,7 @@ AirGap UX: a Vue 3 app for UX researchers. Researchers sign in, upload interview
 - `0001`: hosted first, own API + EU Postgres (supersedes the vault ADR `notes/epics/adr.md`)
 - `0002`: audio/video transcription deferred; the code is archived at tag `archive/audio-transcription` and removed from `main`
 - `0003`: AI analysis runs in the browser behind an `AnalysisProvider` interface; a server-side provider may come later
-- `0004`: data model. Transcripts never change after upload; quotes are excerpts (segment + offsets) shared by tags, insights and job-card ratings; scores are computed from ratings. The owner writes the migrations by hand, so review them rather than writing them
+- `0004`: data model. Transcripts never change after upload; quotes are excerpts (segment + offsets) shared by tags, insights and job-card ratings; scores are computed from ratings. The owner writes migrations by hand, so review them rather than writing them; the exception is `ready-for-agent` issues, where an agent writes the migration and the owner reviews it in the PR
 
 The Architecture section below describes the code **as it is today**, including the vault parts that are on their way out. Don't build new features on them.
 
@@ -57,7 +57,7 @@ From `.github/prompts/system.prompt.md`, `.windsurf/skills/implement-feature/SKI
 
 ## Workflow conventions
 
-- Branches: `<type>/<planning-id>-<short-slug>` (e.g. `feat/lpm-001-select-vault-action`; types `feat` / `fix` / `chore`). Branch from a clean, up-to-date `main`. Propose the `git checkout -b` command for approval before running it.
+- Branches: `<type>/<planning-id>-<short-slug>` (e.g. `feat/lpm-001-select-vault-action`; types `feat` / `fix` / `chore`). Branch from a clean, up-to-date `main`. Propose the `git checkout -b` command for approval before running it, except for `ready-for-agent` issues run through `/agent-pipeline`, where the label is the approval.
 - Commits: `feat(lpm-001-a): ...`. PRs target `main`, and the body references the issue (`Closes #N`). Issue drafts live in `.github/generated-issues/`.
 - Before implementing, read the issue's acceptance criteria and the relevant ADRs in `docs/adr/`.
 - **Tasks assigned to the owner** (Christian): he writes the code, Claude reviews and advises; don't write it for him unless he asks. Each task must fit one 1–2 hour sitting and end with commit, push and (preferably) merge, so no sitting starts with "where was I". If an issue doesn't fit, propose splitting or re-scoping it before he starts. He codes the functionality first and writes the tests after, so don't push test-first on his tasks. Until he finishes the testing learning module (mid-January 2027) his tests stay rudimentary, possibly just a scaffold: a merge needs the existing suite to pass, not full coverage of the new code. Point out important missing tests in review and log them in `docs/shortcuts.md`.
@@ -65,6 +65,10 @@ From `.github/prompts/system.prompt.md`, `.windsurf/skills/implement-feature/SKI
 - Don't implement follow-on work you discover along the way on the same branch. Add it to `notes/task-list.md` and raise it with the user.
 
 ## Agent skills
+
+### Agent pipeline
+
+`ready-for-agent` issues are worked through with `/agent-pipeline` (`.claude/skills/agent-pipeline/`): A1 writes minimal failing tests, A2 implements, A3 reviews, and the owner triages the findings and merges the PR.
 
 ### Issue tracker
 

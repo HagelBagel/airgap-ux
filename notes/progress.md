@@ -613,3 +613,19 @@ CSS correctly code-split: `ResearchDashboard-*.css` (11.5 kB) emitted separately
 ### Next steps
 - A browser that saved `autoCalibrate: false` earlier keeps it, and there is no longer any UI to turn it back on. Only matters on dev machines that unticked the box.
 - `ResearchDashboard.vue` still has unused styles (`__logo`, `__mock-badge`, `__mock-dot`) that predate this issue.
+
+## 2026-12-09 — Agent pipeline skill
+
+### Files changed
+- `.claude/skills/agent-pipeline/` (new): `SKILL.md` (the orchestrator's steps), `a1-tests.md`, `a2-implement.md` and `migrations.md` (briefs the subagents read).
+- `docs/adr/0004-data-model.md`: dated amendment so agents may write migrations for `ready-for-agent` issues.
+- `CLAUDE.md`: the same migration exception, the branch-approval exception for pipeline runs, and a pointer to the skill.
+
+### Key decisions
+- A1 writes minimal failing tests (at most one per acceptance criterion) and commits them; A2 may add tests but never change A1's. The orchestrator checks this with a diff, not a hook.
+- A3 is the `code-review` skill's two review subagents, run on Opus, so the reviewer starts fresh each time.
+- Issues without testable behaviour (docs, upgrades, styling) skip A1.
+- State lives in git and GitHub, so a new session can resume a batch.
+
+### Next steps
+- Run `/agent-pipeline` on the 11 `ready-for-agent` issues; review after the first one or two whether the A1/A2 split pays off.
