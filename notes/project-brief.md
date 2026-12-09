@@ -1,264 +1,79 @@
-This summary is designed for a technical "architect" or coding assistant LLM. It outlines the core logic, tech stack, and user experience for **AirGap UX**, a local-first UX research tool.
+# Project Brief: AirGap UX
 
----
+Product context for architects and coding assistants. Terms (Transcript, Segment, Participant, Excerpt, Tag, Insight, Evidence, Job card, Desired outcome, Outcome rating, Opportunity score, Tension) are defined in `GLOSSARY.md`. Decisions are in `docs/adr/`; this brief summarises them and does not replace them.
 
-# Project Brief: AirGap UX (V1)
+History: the first version of this brief described a local-first, air-gapped PWA with in-browser Whisper transcription. That direction was dropped in ADRs 0001 and 0002 (2026-10-26). The dated history lives in `notes/progress.md` and the git log.
 
-## 1. Vision & Problem Statement
-* **The Problem:** UX consultants cannot use cloud AI (Otter, Gong) for sensitive client data due to NDAs and privacy risks. Additionally, cloud AI has a significant carbon footprint.
-* **The Solution:** A local-first, browser-based PWA that uses **WebGPU** to transcribe and analyze user research (Videos/Audio). It uses the **opportunity score** formula to calculate scores from qualitative interviews.
-* **Unique Selling Proposition (USP):** 100% Privacy (Zero-data-transfer), Carbon-Efficient (Local processing), and Methodologically Rigorous (opportunity score formula).
+## 1. Vision and problem statement
 
-## 2. Core Technical Architecture (2026 Stack)
-* **Frontend:** Vite + Vue3 / Nuxt.js (Static Export).
-* **Local AI Runtime:** `Transformers.js` (v3+) leveraging **WebGPU** for hardware acceleration.
-* **Models (Quantized for Browser):**
-    * **Transcription:** `Whisper-base-int8` or `Whisper-small`.
-    * **Diarization:** `Pyannote 3.1` or `WhisperX` pipeline for "Who Spoke When."
-    * **Reasoning/Extraction:** `Gemma 4-nano` (2B-4B) or `Qwen 3.6-35B-A3B` (MoE) for entity extraction and scoring.
-* **Local Storage:** `IndexedDB` for persistence of video blobs, transcripts, and JSON state.
-* **Vector Engine:** `Voy` or `Wasm-Vector-DB` for local semantic search across files.
+* **The problem:** UX researchers who work on client interviews need to turn transcripts into evidence-backed findings, and they cannot hand those transcripts to a cloud AI service: NDAs, and the interviews contain personal data about other people.
+* **The solution:** A web app where a researcher signs in, uploads interview transcripts as text, tags quotes, links insights to the quotes they came from, and runs Jobs-to-be-Done analysis. The AI runs in the researcher's own browser. Outcomes are scored with the opportunity score formula, and every score points back to the quotes that justify it.
+* **Unique selling points:**
+    * **Privacy by design:** see "Privacy promise" below (ADR 0001, ADR 0003).
+    * **Methodologically rigorous:** the opportunity score formula, with Evidence a human can verify.
+    * **Grounded:** a score on a Job card cannot exist without Excerpts behind it.
 
-## 3. The Opportunity Score Logic Engine
-The app must extract "Desired Outcomes" and assign them two scores on a 1-10 scale based on transcript sentiment:
-1.  **Importance ($I$):** How critical is the task to the user?
-2.  **Satisfaction ($S$):** How well does their current solution work?
+### Privacy promise
+
+Say it this way, and no stronger:
+
+* Data is stored only in our own API and Postgres, hosted in the EU. No third party stores or processes it except our EU hosting provider (still to be chosen; ADR 0001 lists Hetzner, Scaleway and Neon as candidates) or an AI provider the user explicitly opts into (ADR 0003). No third-party analytics, trackers or cloud AI APIs.
+* Transcripts are uploaded to our API but, by default, never sent to a model provider. AI analysis runs in the browser; only its results (Job cards and their Evidence links) are saved. Any server-side provider is opt-in (ADR 0003).
+* Collect only what a feature needs. Document new personal data before shipping it. A User's or Project's data can be deleted for real.
+* We no longer claim "100% local" or "zero data transfer". That belonged to the retired air-gapped design.
+
+## 2. Core technical architecture
+
+* **Frontend:** Vue 3 (`<script setup lang="ts">`), Vite, Pinia, hash-history router.
+* **API:** our own, Hono on Node with raw SQL through `pg`, served same-origin under `/api` (ADR 0005). Sign-in is email and password with sessions in Postgres (ADR 0006).
+* **Database:** Postgres in the EU is the system of record (ADR 0001). The provider is still to be chosen. Migrations are written by hand.
+* **AI analysis:** `AnalysisProvider` interface; the first implementation runs `onnx-community/Qwen2.5-0.5B-Instruct` through `Transformers.js` in a Web Worker (ADR 0003). A server-side provider is possible later, under the conditions in ADR 0003.
+* **Data model (ADR 0004):**
+    * Today only Users and Projects exist in the API (`server/src` has projects and auth). Everything below marked (target) is the planned model, not yet built; today there is no transcript upload and the browser parses Segments.
+    * A User owns Projects. A Project holds Participants, Transcripts, Tags, Insights and Job cards (target).
+    * A Transcript never changes after upload; a changed file becomes a new Transcript version (target). Its Segments (one Participant's turn, or none) are parsed once **on the server** at upload and stored in Postgres (target; ADR 0001, 0004).
+    * An Excerpt is a range of characters inside one Segment. Tags, Insights and Outcome ratings all link to Excerpts (target).
+    * A Job card is one Desired outcome with one Outcome rating (Importance, Satisfaction) per Participant. Averages, Opportunity score and Tension are computed from the ratings; a researcher's slider change is stored as an override next to them (target; today the sliders overwrite the averages).
+
+## 3. The opportunity score logic
+
+The app extracts Desired outcomes and assigns each Participant's Outcome rating two scores on a 1-10 scale:
+
+1. **Importance (I):** how critical the outcome is to the Participant.
+2. **Satisfaction (S):** how well their current solution works.
 
 **Formula:**
-$$I + \max(I - S, 0) = \text{Opportunity Score}$$
+$$I + \max(I - S, 0) = \text{Opportunity score}$$
 
-## 4. Primary User Workflow (V1)
-1.  **Ingestion:** User drags `.mp4` or `.wav` files into the browser.
-2.  **Local Processing:**
-    * Audio is extracted and transcribed via WebGPU.
-    * Diarization identifies Speaker 01, 02, etc.
-    * AI scans for "Pain Points" (low satisfaction) and "Goals" (importance).
-3.  **The "Draft" View:** The app generates a table of **Job Cards**.
-    * **Average Score:** If multiple speakers discuss a job, the app averages their $I$ and $S$.
-    * **Variance Warning:** If $S$ differs by >3 points between speakers, flag as a **"Conflict/Tension Map"** (Amber ⚠️ icon).
-4.  **Refinement:** Researcher clicks a card to see "Evidence" (time-stamped quotes), then manually adjusts sliders to finalize the score.
-5.  **Export:** Download a structured JSON or CSV (Fields: Description, Originator, Importance, Satisfaction, Opp_Score, Carbon_Saved).
+With several Participants, Importance and Satisfaction are averaged. **Tension** is defined once, in `GLOSSARY.md` (Satisfaction differs by more than 3 points between Participants).
 
-## 5. Key UI/UX Components
-* **The Power Meter:** A small widget showing GPU load and "CO2 saved" vs. Cloud processing.
-* **The Tension Map:** Visual indicator for variance in speaker sentiment.
-* **The Air-Gap Toggle:** A UI state that confirms the browser is offline but still processing.
+## 4. Primary user workflow
 
-## 6. Prompt for Coding Assistant
-> "I want to build a React PWA that uses Transformers.js and WebGPU to process local video files. The goal is to extract 'Jobs-to-be-Done' and score them using the opportunity score formula. Start by setting up a file-drop component that extracts audio from video using the Web Audio API and routes it to a local Whisper-base model for transcription."
+1. **Sign in** and open or create a Project.
+2. **Upload** an interview transcript as text (plain text first, other formats later). Target: the Transcript is stored as uploaded and the server parses it into Segments. Today there is no upload; the sample transcript is analysed in Mock Mode.
+3. **Tag and cite** (target): the researcher selects an Excerpt, tags it, and links it from Insights.
+4. **Analyse:** the in-browser model reads the Segments and drafts Job cards with Outcome ratings, each backed by Evidence (Excerpts). While the model downloads and warms up, the UI shows progress.
+5. **Refine:** the researcher opens a card, checks the Evidence, and adjusts the sliders to finalise the score. Target: the AI's ratings are kept and the adjustment is an override.
+6. **Export:** structured JSON or CSV. Target fields: Description, Participant, Importance, Satisfaction, Opportunity score, Evidence (scores always carry Evidence). Today `src/services/export/exportCsv.ts` exports `title, speaker, importance, satisfaction, evidence`.
 
----
+## 5. Key UI components
 
-### Implementation Note for Version 1
-Prioritize **"Single-File-to-Table"** first. Once the AI can reliably turn one video into five rows of JTBD data, implement the **"Average/Variance"** logic for multiple files.
+* **Job cards table** with an **Evidence panel** per card.
+* **Tension badge** on Job cards in Tension (rule in section 3).
+* **Model progress** during download and warm-up. Models load `fp16` or quantized, and the UI shows a clear message when WebGPU is missing (target; not in the repo today).
+* **Regression fixture (target; not in the repo today):** one sample transcript must give an expected Job card draft (the grounding evals in ADR 0003).
 
----
+## 6. Implementation note
 
-## Project setup ToDo list
+Prioritise "single transcript to Job cards with Evidence" first, then multi-Participant averages and Tension, then tags and insights. Where today's code still differs from the ADR terms (for example `speakerId`, free-text Evidence, stored averages), `GLOSSARY.md` lists the gaps and `notes/task-list.md` the follow-ups.
 
-- [ ] Initialize app scaffold (Vue 3 + Vite + TypeScript + PWA plugin).
-- [ ] Add code quality and consistency baseline (ESLint + Prettier + TypeScript strict mode).
-- [ ] Set up local-first architecture primitives (Web Worker, IndexedDB layer, offline cache strategy).
-- [ ] Deliver V1 vertical slice: drag file -> local transcription -> draft JTBD table.
+## Later (removed or deferred)
 
-### 1) Initial folders to create
-
-- [ ] `src/app/` (app bootstrap and app-level providers).
-- [ ] `src/components/` (UI components).
-- [ ] `src/components/job-cards/` (job card table, card row, evidence drawer).
-- [ ] `src/components/upload/` (dropzone, file list, progress widgets).
-- [ ] `src/components/power-meter/` (GPU load and carbon widget UI).
-- [ ] `src/components/tension-map/` (variance and conflict indicators).
-- [ ] `src/views/` (route/page views).
-- [ ] `src/router/` (Vue Router setup).
-- [ ] `src/stores/` (Pinia stores).
-- [ ] `src/workers/` (AI and heavy processing workers).
-- [ ] `src/services/` (model runners, transcript pipeline, scoring).
-- [ ] `src/services/ai/` (transformers.js model loading and inference glue).
-- [ ] `src/services/storage/` (IndexedDB and persistence adapters).
-- [ ] `src/services/export/` (JSON/CSV export builders).
-- [ ] `src/domain/` (core entities and business rules).
-- [ ] `src/domain/opportunity/` (Importance, Satisfaction, Opportunity Score formula).
-- [ ] `src/domain/transcript/` (speaker segments, evidence model).
-- [ ] `src/composables/` (reusable Composition API logic).
-- [ ] `src/styles/` (global tokens and base styles).
-- [ ] `src/utils/` (small pure helpers).
-- [ ] `public/models/` (optional local model manifests or placeholders).
-- [ ] `tests/unit/` (unit tests).
-- [ ] `tests/e2e/` (end-to-end tests).
-- [ ] `.github/prompts/` (project prompts and guidance).
-
-### 2) Initial files to create
-
-- [ ] `src/main.ts` (app entry).
-- [ ] `src/App.vue` (root shell).
-- [ ] `src/router/index.ts` (routing).
-- [ ] `src/stores/researchProject.ts` (project state: files, transcripts, job cards, scores).
-- [ ] `src/stores/processing.ts` (pipeline state: model download, warm-up, progress, errors).
-- [ ] `src/workers/ai.worker.ts` (transcription and extraction worker).
-- [ ] `src/workers/messages.ts` (typed worker message contracts).
-- [ ] `src/services/ai/transformersRuntime.ts` (model init with WebGPU options).
-- [ ] `src/services/ai/transcriptionPipeline.ts` (audio to transcript).
-- [ ] `src/services/ai/jtbdExtractionPipeline.ts` (goals, pain points, evidence extraction).
-- [ ] `src/services/storage/indexedDb.ts` (database init and data access).
-- [ ] `src/services/storage/repositories.ts` (project, transcript, job card repositories).
-- [ ] `src/services/export/exportCsv.ts` (CSV export with required fields).
-- [ ] `src/services/export/exportJson.ts` (JSON export with required fields).
-- [ ] `src/domain/opportunity/opportunityScore.ts` (I + max(I - S, 0)).
-- [ ] `src/domain/opportunity/variance.ts` (multi-speaker variance/conflict checks).
-- [ ] `src/domain/types.ts` (core shared interfaces).
-- [ ] `src/components/upload/FileDropzone.vue`.
-- [ ] `src/components/job-cards/JobCardsTable.vue`.
-- [ ] `src/components/job-cards/JobCardEvidencePanel.vue`.
-- [ ] `src/components/tension-map/TensionMapBadge.vue`.
-- [ ] `src/components/power-meter/PowerMeter.vue`.
-- [ ] `src/styles/tokens.css` (eco color variables and spacing scale).
-- [ ] `src/styles/base.css` (global reset and typography baseline).
-- [ ] `vite.config.ts` (PWA and worker-friendly build config).
-- [ ] `tsconfig.json` and `tsconfig.app.json` (strict TS config).
-- [ ] `.eslintrc.cjs` and `.prettierrc`.
-- [ ] `manifest.webmanifest` (PWA metadata).
-- [ ] `README.md` (local-first constraints, setup, and architecture notes).
-
-### 3) Packages to install
-
-- [ ] Core app/runtime:
-    - `npm install vue vue-router pinia`
-- [ ] AI runtime + browser inference:
-    - `npm install @xenova/transformers`
-- [ ] Local storage and utilities:
-    - `npm install idb`
-- [ ] Optional local semantic search (pick one for V1+):
-    - `npm install voy-search`
-    - or evaluate an equivalent WASM vector DB package before adoption.
-- [ ] PWA/offline support:
-    - `npm install -D vite-plugin-pwa workbox-window`
-- [ ] TypeScript + Vue tooling:
-    - `npm install -D typescript vue-tsc @vitejs/plugin-vue vite`
-- [ ] Lint/format:
-    - `npm install -D eslint prettier eslint-config-prettier eslint-plugin-vue @typescript-eslint/parser @typescript-eslint/eslint-plugin`
-- [ ] Testing:
-    - `npm install -D vitest @vue/test-utils jsdom playwright`
-
-### 4) Post-install setup checks
-
-- [ ] Verify WebGPU availability and add graceful fallback messaging.
-- [ ] Confirm worker build output and message channel typing.
-- [ ] Smoke test offline mode after first model cache (air-gap behavior).
-- [ ] Validate opportunity scoring with unit tests for formula and variance rules.
-- [ ] Add a sample fixture input and expected 5-row JTBD draft output for regression tests.
-
-### 5) Bootstrap command sequence (PowerShell, in order)
-
-Run these commands from the project root. This creates a fresh Vue 3 + Vite + TypeScript app, adds required packages, and scaffolds the initial folder/file layout.
-
-```powershell
-# 1) Create Vue 3 + TS app in current folder (safe to run in an empty repo)
-npm create vite@latest . -- --template vue-ts
-
-# 2) Install baseline runtime and dev dependencies
-npm install vue-router pinia @xenova/transformers idb
-npm install -D vite-plugin-pwa workbox-window
-npm install -D eslint prettier eslint-config-prettier eslint-plugin-vue @typescript-eslint/parser @typescript-eslint/eslint-plugin
-npm install -D vitest @vue/test-utils jsdom playwright
-
-# 3) Create initial folders
-New-Item -ItemType Directory -Force -Path src/app,src/components,src/components/job-cards,src/components/upload,src/components/power-meter,src/components/tension-map,src/views,src/router,src/stores,src/workers,src/services,src/services/ai,src/services/storage,src/services/export,src/domain,src/domain/opportunity,src/domain/transcript,src/composables,src/styles,src/utils,public/models,tests/unit,tests/e2e | Out-Null
-
-# 4) Create initial files (empty placeholders where implementation follows)
-New-Item -ItemType File -Force -Path src/router/index.ts,src/stores/researchProject.ts,src/stores/processing.ts,src/workers/ai.worker.ts,src/workers/messages.ts,src/services/ai/transformersRuntime.ts,src/services/ai/transcriptionPipeline.ts,src/services/ai/jtbdExtractionPipeline.ts,src/services/storage/indexedDb.ts,src/services/storage/repositories.ts,src/services/export/exportCsv.ts,src/services/export/exportJson.ts,src/domain/opportunity/opportunityScore.ts,src/domain/opportunity/variance.ts,src/domain/types.ts,src/components/upload/FileDropzone.vue,src/components/job-cards/JobCardsTable.vue,src/components/job-cards/JobCardEvidencePanel.vue,src/components/tension-map/TensionMapBadge.vue,src/components/power-meter/PowerMeter.vue,src/styles/tokens.css,src/styles/base.css,.eslintrc.cjs,.prettierrc | Out-Null
-
-# 5) Ensure PWA manifest file exists at app root
-if (-Not (Test-Path "public/manifest.webmanifest")) {
-    New-Item -ItemType File -Path "public/manifest.webmanifest" | Out-Null
-}
-
-# 6) Add Playwright browser binaries (required for e2e execution)
-npx playwright install
-
-# 7) Verify install and scaffold integrity
-npm run build
-```
-
-If `npm create vite@latest .` refuses to run in a non-empty folder, use:
-
-```powershell
-npm create vite@latest airgap-ux -- --template vue-ts
-```
-
-Then move into that folder and run steps 2-7:
-
-```powershell
-Set-Location airgap-ux
-```
-
-My apologies—I was over-complicating things. Here is a clear breakdown of the features and sub-tasks we’ve mapped out for your **JTBD Insight Workbench**, organized by functional area.
-
-### 1. Audio Pre-processing Pipeline
-
-* **Web Audio API Service:**
-* Implement `OfflineAudioContext` for fast, background processing.
-* **High-Pass Filter:** Set to 80Hz to remove low-frequency background rumble.
-* **Dynamics Compressor:** Normalize audio levels (Threshold -24dB, Ratio 12) to make speech consistent.
-* **Resampling Logic:** Convert all incoming files to **16kHz Mono** (Whisper's "Gold Standard").
-* **PCM Encoder:** Custom helper to convert processed buffers into 16-bit WAV Blobs.
-
-
-
----
-
-### 2. Media Player & Timeline UI
-
-* **"Studio" Playback Architecture:**
-* **Master/Slave Sync:** Muted HTML5 `<video>` follows the Wavesurfer (Audio) play-head.
-* **Wavesurfer Integration:** Display normalized waveforms using the processed `cleanBlob`.
-* **Transport Controls:** Unified Play/Pause and 5s skip buttons.
-
-
-* **Waveform Visualization:**
-* **Scrubbing Logic:** Bidirectional sync between timeline clicking and video frames.
-* **Speaker Regions:** Visual color-coding on the timeline to show who is speaking and when (Multi-track visualization).
-
-
-
----
-
-### 3. Transcription & Analysis Engine
-
-* **Local AI Integration:**
-* Integration of **local Whisper** models (aiming for 'Small' or 'Distil' versions for accuracy).
-* **Traceability View:** Side-by-side layout showing the transcript next to the media player.
-
-
-* **Evidence Curation:**
-* "Highlight-to-Card" workflow for extracting specific quotes from the transcript.
-* **Contextual Linking:** Clicking an insight card jumps the media player to that exact timestamp.
-
-
-
----
-
-### 4. Strategy & Data Management
-
-* **JTBD Frameworks:**
-* **Priority Index:** Calculation of "Opportunity" using renamed formulas to respect IP (Importance + Gap logic).
-* **Outcome Mapping:** Categorizing segments into Desired Outcomes or Pain Points.
-
-
-* **Local-First Architecture:**
-* No cloud uploads; all media stays on the user's local machine.
-* Export functionality for "Codebooks" or research summaries.
-
-
-
----
-
-### 5. Technical Maintenance & Sync Fixes
-
-* **Circular Loop Prevention:** Implementation of the `isInternalChange` guard in Vue composables.
-* **Buffer Management:** Ensuring video and audio are both "Ready" before allowing playback to start.
-* **Error Handling:** Fallback logic to original files if the pre-processor fails.
-
----
-
-**Is there a specific section here you’d like to prioritize next, or should we refine the "Speaker Regions" logic for that multi-track look?**
+* **Audio and video transcription** (Whisper in the browser, WebGPU): deferred, code archived at tag `archive/audio-transcription` (ADR 0002). Brings with it audio pre-processing, the waveform and media player, timestamp-linked Evidence and speaker diarization ("who spoke when").
+* **Local-first vault:** the File System Access API vault is replaced by sign-in, projects and the hosted API (ADR 0001). A local-only mode stays a possible add-on, see ADR 0001, "Future option: local / air-gapped mode"; it is not designed.
+* **Air-Gap Toggle and offline PWA** (offline-first storage in IndexedDB): dropped with the hosted design. Owner's judgement, no ADR.
+* **Power meter and "CO2 saved" widget:** dropped with the local-processing claim; revisit only if there is a defensible way to measure it. Owner's judgement, no ADR.
+* **Vector search** (`Voy` or a WASM vector DB) across files: not planned. Owner's judgement, no ADR.
+* **Codebook export** (research summaries and codebooks): was in the old brief; not planned yet.
+* **Server-side AI provider:** allowed later under the conditions in ADR 0003.
+* **Other transcript formats** (beyond plain text) and **moving Excerpts to a new Transcript version:** see `notes/task-list.md`.
