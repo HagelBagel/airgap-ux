@@ -176,3 +176,26 @@ describe('useResearchStore.openProject', () => {
     expect(MockWorker.instances[0]!.terminate).toHaveBeenCalled()
   })
 })
+
+describe('useResearchStore.currentProject', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    MockWorker.instances = []
+    vi.stubGlobal('Worker', MockWorker)
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('is readonly: writes from outside the store are ignored', () => {
+    const store = useResearchStore()
+    store.analyzeSegments(segments, 'Interview 1')
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    ;(store.currentProject as { name: string }).name = 'Hacked'
+
+    expect(store.currentProject?.name).toBe('Interview 1')
+    warn.mockRestore()
+  })
+})

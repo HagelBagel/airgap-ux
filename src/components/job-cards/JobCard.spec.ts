@@ -82,4 +82,15 @@ describe('JobCard - Critical Logic', () => {
     
     expect(wrapper.emitted('card-click')?.[0]).toEqual([mockCard.id])
   })
+
+  it('shows new averages when the card changes from outside', async () => {
+    const wrapper = mount(JobCard, { props: { card: mockCard } })
+    await wrapper.setProps({
+      card: { ...mockCard, averageImportance: 9, averageSatisfaction: 2, opportunityScore: 16 },
+    })
+
+    expect((wrapper.find('#importance-test-card-1').element as HTMLInputElement).value).toBe('9')
+    expect((wrapper.find('#satisfaction-test-card-1').element as HTMLInputElement).value).toBe('2')
+    expect(wrapper.find('.job-card__score-value').text()).toBe('16')
+  })
 })
