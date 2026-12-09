@@ -40,6 +40,8 @@
   - [ ] Sign-in route `/api/auth/sign-in` sets the cookie (ADR 0006)
   - [ ] Part 2: no valid session → 401; remove `DEV_USER_ID` (`config.ts` and its tests, `.env`/`.env.example`, seed)
 - [x] Update notes/project-brief.md to the new scope (HFP-021, #44)
+- [ ] Support transcript formats beyond plain text (ADR 0001: "other formats later"; HFP-021 brief)
+- [ ] Delete dead code `src/components/power-meter/PowerMeter.vue` (nothing imports it; the power meter is dropped, see `notes/project-brief.md`)
 - [ ] Fill in root `GLOSSARY.md`. Created in HFP-004 with User and Project only; still missing: transcript, segment, speaker, tag, insight, evidence, job card, desired outcome, opportunity score, tension
 - [ ] Add segment ID + offsets to the domain `Evidence` type; worker returns them instead of word-overlap matching (ADR 0004)
 - [ ] Rework `mergeCards` to ADR 0004's merge rule (primary card's rating per participant wins) and compute averages from ratings, not from card averages
