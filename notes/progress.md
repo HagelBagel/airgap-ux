@@ -20,6 +20,7 @@
 | Category | Packages |
 |---|---|
 | Runtime | `vue`, `vue-router`, `pinia`, `@xenova/transformers`, `idb` |
+| PWA / Offline | `vite-plugin-pwa`, `workbox-window` (installed with `--legacy-peer-deps` due to Vite 8 peer conflict) |
 | Linting / Formatting | `eslint`, `prettier`, `eslint-config-prettier`, `eslint-plugin-vue`, `@typescript-eslint/parser`, `@typescript-eslint/eslint-plugin` |
 | Testing | `vitest`, `@vue/test-utils`, `jsdom`, `playwright` |
 | Playwright browsers | Chromium (147.0.7727.15), Chrome Headless Shell, FFmpeg |
@@ -669,4 +670,4 @@ CSS correctly code-split: `ResearchDashboard-*.css` (11.5 kB) emitted separately
 - Removed rather than configured, since offline support is no goal after ADR 0001.
 
 ### Next steps
-- None.
+- The HFP-019 criterion "`npm run build` passes" is not met: `vue-tsc -b` fails with pre-existing readonly-type errors (see HFP-027 in `notes/task-list.md`).
