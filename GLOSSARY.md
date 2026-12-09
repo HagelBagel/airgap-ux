@@ -41,7 +41,7 @@ The Excerpts that back an Outcome rating, so a human can check a score against w
 _Avoid_: Proof, source, citation
 
 **Job card**:
-One Desired outcome in a Project, with one Outcome rating per Participant. Its origin (target) is `ai` or `manual`. The researcher's slider changes are (target) stored as overrides next to the computed values, not over the AI's ratings.
+One Desired outcome in a Project, with one Outcome rating per Participant. Its origin (target) is `ai` or `manual`. The researcher's slider changes are stored as overrides (target) next to the computed values, not over the AI's ratings.
 _Avoid_: Card (alone), JTBD item
 
 **Desired outcome**:
