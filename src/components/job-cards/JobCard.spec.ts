@@ -1,4 +1,5 @@
 import { mount } from '@vue/test-utils'
+import { nextTick, reactive } from 'vue'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import JobCard from './JobCard.vue'
 import type { JobCard as JobCardType } from '../../domain/types'
@@ -52,10 +53,8 @@ describe('JobCard - Critical Logic', () => {
     await importanceSlider.setValue(8)
     
     vi.advanceTimersByTime(300) // Match debounce config
-    expect(mockUpdateCardScore).toHaveBeenCalledWith(mockCard.id, {
-      importance: 8,
-      satisfaction: 4
-    })
+    expect(mockUpdateCardScore).toHaveBeenCalledWith(mockCard.id, { importance: 8 })
+    expect(mockUpdateCardScore.mock.calls[0]![1]).not.toHaveProperty('satisfaction')
   })
 
   it('emits selection-change with correct payload', async () => {
@@ -92,5 +91,39 @@ describe('JobCard - Critical Logic', () => {
     expect((wrapper.find('#importance-test-card-1').element as HTMLInputElement).value).toBe('9')
     expect((wrapper.find('#satisfaction-test-card-1').element as HTMLInputElement).value).toBe('2')
     expect(wrapper.find('.job-card__score-value').text()).toBe('16')
+  })
+
+  it('shows new averages when the same card object is changed in place', async () => {
+    const card = reactive(mockCard)
+    const wrapper = mount(JobCard, { props: { card } })
+    card.averageImportance = 9
+    card.averageSatisfaction = 2
+    card.opportunityScore = 16
+    await nextTick()
+
+    expect((wrapper.find('#importance-test-card-1').element as HTMLInputElement).value).toBe('9')
+    expect((wrapper.find('#satisfaction-test-card-1').element as HTMLInputElement).value).toBe('2')
+    expect(wrapper.find('.job-card__score-value').text()).toBe('16')
+  })
+
+  it('cancels a pending debounced update on unmount', async () => {
+    const wrapper = mount(JobCard, { props: { card: mockCard } })
+    await wrapper.find('#importance-test-card-1').setValue(8)
+    wrapper.unmount()
+    vi.advanceTimersByTime(300)
+
+    expect(mockUpdateCardScore).not.toHaveBeenCalled()
+  })
+
+  it('sends only the moved slider even if the other changed from outside meanwhile', async () => {
+    const card = reactive(mockCard)
+    const wrapper = mount(JobCard, { props: { card } })
+    await wrapper.find('#importance-test-card-1').setValue(8)
+    card.averageSatisfaction = 2
+    await nextTick()
+    vi.advanceTimersByTime(300)
+
+    expect(mockUpdateCardScore).toHaveBeenCalledTimes(1)
+    expect(mockUpdateCardScore.mock.calls[0]![1]).toEqual({ importance: 8 })
   })
 })
