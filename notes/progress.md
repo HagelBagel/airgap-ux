@@ -629,3 +629,17 @@ CSS correctly code-split: `ResearchDashboard-*.css` (11.5 kB) emitted separately
 
 ### Next steps
 - Run `/agent-pipeline` on the 11 `ready-for-agent` issues; review after the first one or two whether the A1/A2 split pays off.
+
+## 2026-12-09 — HFP-017: job card sliders show stale values after a merge (#40)
+
+### Files changed
+- `src/components/job-cards/JobCard.vue`: the sliders follow the card's averages through one `immediate` watch and a `syncFromCard()` function. While a debounced update is pending the watch leaves the sliders alone (the user's value wins). The update sends only the slider(s) the user moved, then re-syncs both from the card. A pending update is cancelled on unmount.
+- `src/stores/useResearchStore.ts`: `currentProject` is returned `readonly`; every change goes through an action.
+- Specs: `JobCard.spec.ts` (outside change with a new object and in place, unmount cancels the update, only the moved slider is sent, re-sync after a send that changes nothing) and `useResearchStore.spec.ts` (writes to `currentProject` from outside are ignored).
+
+### Key decisions
+- Only the moved slider is sent, so a merge arriving while the user drags keeps its value on the other field. The existing test "calls store with debounced score updates" now expects `{ importance: 8 }` only.
+- Built through the agent pipeline with two fix rounds (S1, S2, S3, P1, P2, then P6).
+
+### Next steps
+- Three follow-ups in `notes/task-list.md`: `hasTension` not recomputed in `updateCardScore`, the sync assumption once saving is async, and a misplaced comment in `JobCard.vue`.

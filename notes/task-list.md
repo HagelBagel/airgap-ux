@@ -93,9 +93,13 @@ Mock mode hides it. It isn't reachable from the UI today (the sample button is o
 
 The same applies to any other change to a card's averages that doesn't come from its own sliders (e.g. a future reload from the API).
 
-- [ ] Keep the sliders in sync with the prop: `watch` `props.card.averageImportance` / `averageSatisfaction` and reset the local refs (keeping the debounce for the user's own dragging)
-- [ ] Add a component test: mount `JobCard`, change the card's averages from outside, and expect the sliders to show the new values
-- [ ] Related: `currentProject` is returned writable from the store, "so components can bind sliders" (`useResearchStore.ts:377`), but the sliders use `updateCardScore`. Make it `readonly` like the rest so every change goes through an action, which is where API saving will go
+- [x] Keep the sliders in sync with the prop: `watch` `props.card.averageImportance` / `averageSatisfaction` and reset the local refs (keeping the debounce for the user's own dragging)
+- [x] Add a component test: mount `JobCard`, change the card's averages from outside, and expect the sliders to show the new values
+- [x] Related: `currentProject` is returned writable from the store, "so components can bind sliders" (`useResearchStore.ts:377`), but the sliders use `updateCardScore`. Make it `readonly` like the rest so every change goes through an action, which is where API saving will go
+- Done in HFP-017 (#40). Follow-ups found in review (2026-12-09):
+- [ ] `updateCardScore` recomputes `opportunityScore` but not `hasTension` (`useResearchStore.ts:200-214`), so a slider change can leave the tension badge wrong
+- [ ] `JobCard.vue` calls `syncFromCard()` right after `updateCardScore` and relies on the store changing the card synchronously. Once saving goes through the API, an async `updateCardScore` would snap the slider back until the response arrives; keep the local change first (optimistic) or resync on the response
+- [ ] `JobCard.vue:32-34`: the comment about the pending debounce describes the watch but now sits above `syncFromCard`; move it to the watch
 
 ## LPM-001: Select a Vault Folder
 
