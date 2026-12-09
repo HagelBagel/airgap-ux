@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useResearchStore } from '../../stores/useResearchStore'
 import TensionMapBadge from '../tension-map/TensionMapBadge.vue'
 import JobCardEvidencePanel from './JobCardEvidencePanel.vue'
@@ -25,6 +25,20 @@ const store = useResearchStore()
 // live score preview while dragging (before the debounced store update fires).
 const localImportance   = ref(Math.round(props.card.averageImportance))
 const localSatisfaction = ref(Math.round(props.card.averageSatisfaction))
+let debounceTimer: ReturnType<typeof setTimeout> | null = null
+
+// Reset the sliders when the card's averages change from outside (merge,
+// reload from the API). While a debounce is pending the user is mid-edit, so
+// their value wins; it is sent to the store when the timer fires. Our own
+// store update comes back as the same rounded values, so it changes nothing.
+watch(
+  () => [props.card.averageImportance, props.card.averageSatisfaction] as const,
+  ([importance, satisfaction]) => {
+    if (debounceTimer) return
+    localImportance.value   = Math.round(importance)
+    localSatisfaction.value = Math.round(satisfaction)
+  },
+)
 
 // ── Live score preview ────────────────────────────────────────────────────────
 // Recomputes the opportunity score instantly as the slider moves,
@@ -48,11 +62,10 @@ const scoreClass = computed(() => {
 // ── Debounced store update ────────────────────────────────────────────────────
 // Fires 300 ms after the user stops moving a slider.
 // This keeps Pinia state in sync without triggering a re-render on every tick.
-let debounceTimer: ReturnType<typeof setTimeout> | null = null
-
 function onSliderInput(): void {
   if (debounceTimer) clearTimeout(debounceTimer)
   debounceTimer = setTimeout(() => {
+    debounceTimer = null
     store.updateCardScore(props.card.id, {
       importance:   localImportance.value,
       satisfaction: localSatisfaction.value,

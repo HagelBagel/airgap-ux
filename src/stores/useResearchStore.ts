@@ -392,7 +392,7 @@ export const useResearchStore = defineStore('research', () => {
     // State (readonly refs — mutations go through actions)
     processingStage: readonly(processingStage),
     loadProgress:    readonly(loadProgress),
-    currentProject,     // writable so components can bind sliders
+    currentProject:  readonly(currentProject),
     error:           readonly(error),
     processingDetail: readonly(processingDetail),
     usedFallback:    readonly(usedFallback),
