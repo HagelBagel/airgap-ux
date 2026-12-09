@@ -32,12 +32,16 @@ const touched = new Set<'importance' | 'satisfaction'>()
 // While a debounce is pending the user is mid-edit, so their value wins and the
 // watch leaves the local values alone; the timer then sends it to the store.
 // Our own store update comes back as the same rounded values.
+function syncFromCard(): void {
+  localImportance.value   = Math.round(props.card.averageImportance)
+  localSatisfaction.value = Math.round(props.card.averageSatisfaction)
+}
+
 watch(
   () => [props.card.averageImportance, props.card.averageSatisfaction] as const,
-  ([importance, satisfaction]) => {
+  () => {
     if (debounceTimer) return
-    localImportance.value   = Math.round(importance)
-    localSatisfaction.value = Math.round(satisfaction)
+    syncFromCard()
   },
   { immediate: true },
 )
@@ -79,6 +83,9 @@ function onSliderInput(field: 'importance' | 'satisfaction'): void {
     if (touched.has('satisfaction')) patch.satisfaction = localSatisfaction.value
     touched.clear()
     store.updateCardScore(props.card.id, patch)
+    // A change from outside that arrived while the timer was pending was skipped
+    // by the watch; pick it up now (updateCardScore is synchronous).
+    syncFromCard()
   }, 300)
 }
 
