@@ -4,6 +4,7 @@
       <div class="transcript-container">
         <div v-for="(block, index) in transcriptBlocks" :key="index" class="transcript-block">
           <span class="speaker-id">{{ block.speakerId }}</span>
+          <!-- Keep the contents of this <p> on one line: whitespace between the <template>/<mark> nodes would render as extra spaces in the transcript text. -->
           <p @mouseup="handleSelection($event, block.speakerId)"><template v-for="(segment, segmentIndex) in highlightSegments(block.text)" :key="segmentIndex"><mark v-if="segment.highlighted" class="highlight-active">{{ segment.text }}</mark><template v-else>{{ segment.text }}</template></template></p>
         </div>
       </div>
@@ -37,6 +38,7 @@
 import { computed, ref } from 'vue'
 import JobCardsTable from './job-cards/JobCardsTable.vue'
 import { useResearchStore } from '../stores/useResearchStore'
+import { splitHighlights, type HighlightSegment } from '../domain/transcript/splitHighlights'
 
 interface TranscriptBlock {
   speakerId: string
@@ -62,11 +64,6 @@ const selectedText = ref('')
 const selectedSpeakerId = ref('')
 
 // Split a block into plain and highlighted segments (rendered as text nodes, never as HTML)
-interface HighlightSegment {
-  text: string
-  highlighted: boolean
-}
-
 function highlightSegments(text: string): HighlightSegment[] {
   const activeCard = activeCardId.value
     ? jobCards.value.find(card => card.id === activeCardId.value)
@@ -74,35 +71,7 @@ function highlightSegments(text: string): HighlightSegment[] {
   if (!activeCard) return [{ text, highlighted: false }]
 
   const evidenceTexts = activeCard.evidence.map(e => e.text).filter(Boolean)
-
-  // Collect case-insensitive matches of every evidence string
-  const ranges: Array<[number, number]> = []
-  for (const evidenceText of evidenceTexts) {
-    const regex = new RegExp(evidenceText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi')
-    for (const match of text.matchAll(regex)) {
-      ranges.push([match.index, match.index + match[0].length])
-    }
-  }
-  if (ranges.length === 0) return [{ text, highlighted: false }]
-
-  // Merge overlapping ranges so no text is rendered twice
-  ranges.sort((x, y) => x[0] - y[0])
-  const merged: Array<[number, number]> = []
-  for (const range of ranges) {
-    const last = merged[merged.length - 1]
-    if (last && range[0] <= last[1]) last[1] = Math.max(last[1], range[1])
-    else merged.push([range[0], range[1]])
-  }
-
-  const segments: HighlightSegment[] = []
-  let cursor = 0
-  for (const [start, end] of merged) {
-    if (start > cursor) segments.push({ text: text.slice(cursor, start), highlighted: false })
-    segments.push({ text: text.slice(start, end), highlighted: true })
-    cursor = end
-  }
-  if (cursor < text.length) segments.push({ text: text.slice(cursor), highlighted: false })
-  return segments
+  return splitHighlights(text, evidenceTexts)
 }
 
 // Scroll-to-Source functionality
