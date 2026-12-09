@@ -671,4 +671,17 @@ CSS correctly code-split: `ResearchDashboard-*.css` (11.5 kB) emitted separately
 
 ### Next steps
 - Open judgement calls from the last review (in the PR): one style for the "(target)" marker; the slider-override follow-up is a behaviour change filed under the rename section and overlaps the HFP-017 `hasTension` follow-up in `updateCardScore`.
+
+## 2026-12-09 — HFP-021: update the project brief to the hosted-first scope (#44)
+
+### Files changed
+- `notes/project-brief.md`: rewritten to follow ADRs 0001–0006 and the GLOSSARY terms (PR #64). Vision, architecture (Hono API, EU Postgres, in-browser `AnalysisProvider`), data model and workflow, with planned parts marked "(target)". A Privacy promise subsection (EU hosting provider and opt-in AI provider as the only third parties; transcripts not sent to a model provider by default). A "Later" section with ADR links, or "owner's judgement, no ADR" where none applies: transcription and diarization, vault and the local / air-gapped option, air-gap toggle and offline PWA, power meter / CO2, vector search, server-side AI provider, Codebook export. Obsolete scaffold content removed (setup checklists, bootstrap commands incl. the PWA installs, React prompt, audio feature list).
+- `notes/task-list.md`: HFP-021 ticked; follow-ups for transcript formats beyond plain text and for deleting the unused `PowerMeter.vue`.
+
+### Key decisions
+- Rewritten rather than patched. The Tension rule is defined in `GLOSSARY.md`, so PR #64 must merge first.
+- Built through the agent pipeline: A2, then A3 with two fix rounds (S1–S8, P1–P4, P6; then S10, P8).
+
+### Next steps
+- Open finding: the privacy bullet allows an opt-in AI provider but still says "no … cloud AI APIs"; CLAUDE.md has the same absolute wording. Align both with ADR 0003's conditions (EU, DPA, updated privacy notice, grounding evals).
 - Owner reviews the wording.
