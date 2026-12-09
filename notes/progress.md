@@ -658,3 +658,17 @@ CSS correctly code-split: `ResearchDashboard-*.css` (11.5 kB) emitted separately
 
 ### Next steps
 - Three follow-ups in `notes/task-list.md`: `hasTension` not recomputed in `updateCardScore`, the sync assumption once saving is async, and a misplaced comment in `JobCard.vue`.
+
+## 2026-12-09 — HFP-020: fill in GLOSSARY.md (#43)
+
+### Files changed
+- `GLOSSARY.md`: new entries for Transcript (with transcript version), Segment, Participant, Excerpt, Tag, Insight, Evidence, Job card, Desired outcome, Outcome rating, Opportunity score and Tension, each with _Avoid_ terms. "Job card" in sentence case throughout. Planned-only behaviour is marked "(target)". A new section lists where the code and ADR 0004 disagree (`speakerId` / `SpeakerSegment` / `SpeakerOutcome` names, free-text Evidence, stored vs computed scores, `hasBeenManuallyEdited` vs `origin`, segment creation) and the terms that don't exist in the code yet.
+- `notes/task-list.md`: glossary item ticked. Follow-ups for the renames, `origin`, and the sliders writing overrides. Existing Evidence and computed-score items tagged with HFP-014 (#37) and HFP-015 (#38).
+
+### Key decisions
+- ADR 0004's terms are the target wherever the code differs. "Excerpt" replaces "quote" in the data model and API; the UI may still say quote.
+- Built through the agent pipeline: A2, then A3 with two fix rounds (S1–S4, P1, P2, P4, P5; then S5–S7, P7) and a wording fix.
+
+### Next steps
+- Open judgement calls from the last review (in the PR): one style for the "(target)" marker; the slider-override follow-up is a behaviour change filed under the rename section and overlaps the HFP-017 `hasTension` follow-up in `updateCardScore`.
+- Owner reviews the wording.
