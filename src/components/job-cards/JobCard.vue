@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onBeforeUnmount } from 'vue'
 import { useResearchStore } from '../../stores/useResearchStore'
 import TensionMapBadge from '../tension-map/TensionMapBadge.vue'
 import JobCardEvidencePanel from './JobCardEvidencePanel.vue'
@@ -20,17 +20,18 @@ const emit = defineEmits<{
 const store = useResearchStore()
 
 // ── Local slider state ────────────────────────────────────────────────────────
-// Mirrors props on mount so sliders are initialised correctly.
-// Kept local to avoid mutating the prop directly and to enable
-// live score preview while dragging (before the debounced store update fires).
-const localImportance   = ref(Math.round(props.card.averageImportance))
-const localSatisfaction = ref(Math.round(props.card.averageSatisfaction))
+// Mirrors the card's averages: on mount and whenever they change from outside
+// (merge, reload from the API). Kept local to avoid mutating the prop and to
+// enable live score preview while dragging (before the debounced store update).
+const localImportance   = ref(0)
+const localSatisfaction = ref(0)
 let debounceTimer: ReturnType<typeof setTimeout> | null = null
+// Sliders the user moved since the last send; only these go to the store.
+const touched = new Set<'importance' | 'satisfaction'>()
 
-// Reset the sliders when the card's averages change from outside (merge,
-// reload from the API). While a debounce is pending the user is mid-edit, so
-// their value wins; it is sent to the store when the timer fires. Our own
-// store update comes back as the same rounded values, so it changes nothing.
+// While a debounce is pending the user is mid-edit, so their value wins and the
+// watch leaves the local values alone; the timer then sends it to the store.
+// Our own store update comes back as the same rounded values.
 watch(
   () => [props.card.averageImportance, props.card.averageSatisfaction] as const,
   ([importance, satisfaction]) => {
@@ -38,7 +39,13 @@ watch(
     localImportance.value   = Math.round(importance)
     localSatisfaction.value = Math.round(satisfaction)
   },
+  { immediate: true },
 )
+
+onBeforeUnmount(() => {
+  if (debounceTimer) clearTimeout(debounceTimer)
+  debounceTimer = null
+})
 
 // ── Live score preview ────────────────────────────────────────────────────────
 // Recomputes the opportunity score instantly as the slider moves,
@@ -62,14 +69,16 @@ const scoreClass = computed(() => {
 // ── Debounced store update ────────────────────────────────────────────────────
 // Fires 300 ms after the user stops moving a slider.
 // This keeps Pinia state in sync without triggering a re-render on every tick.
-function onSliderInput(): void {
+function onSliderInput(field: 'importance' | 'satisfaction'): void {
+  touched.add(field)
   if (debounceTimer) clearTimeout(debounceTimer)
   debounceTimer = setTimeout(() => {
     debounceTimer = null
-    store.updateCardScore(props.card.id, {
-      importance:   localImportance.value,
-      satisfaction: localSatisfaction.value,
-    })
+    const patch: { importance?: number; satisfaction?: number } = {}
+    if (touched.has('importance'))   patch.importance   = localImportance.value
+    if (touched.has('satisfaction')) patch.satisfaction = localSatisfaction.value
+    touched.clear()
+    store.updateCardScore(props.card.id, patch)
   }, 300)
 }
 
@@ -139,7 +148,7 @@ function handleCardClick(): void {
           max="10"
           step="1"
           v-model.number="localImportance"
-          @input="onSliderInput"
+          @input="onSliderInput('importance')"
           :aria-valuetext="`Importance: ${localImportance} out of 10`"
         />
         <span class="job-card__slider-value">{{ localImportance }}</span>
@@ -157,7 +166,7 @@ function handleCardClick(): void {
           max="10"
           step="1"
           v-model.number="localSatisfaction"
-          @input="onSliderInput"
+          @input="onSliderInput('satisfaction')"
           :aria-valuetext="`Satisfaction: ${localSatisfaction} out of 10`"
         />
         <span class="job-card__slider-value">{{ localSatisfaction }}</span>
