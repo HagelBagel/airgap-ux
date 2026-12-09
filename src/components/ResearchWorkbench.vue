@@ -4,7 +4,8 @@
       <div class="transcript-container">
         <div v-for="(block, index) in transcriptBlocks" :key="index" class="transcript-block">
           <span class="speaker-id">{{ block.speakerId }}</span>
-          <p @mouseup="handleSelection($event, block.speakerId)" v-html="highlightTranscriptText(block.text)"></p>
+          <!-- Keep the contents of this <p> on one line: whitespace between the <template>/<mark> nodes would render as extra spaces in the transcript text. -->
+          <p @mouseup="handleSelection($event, block.speakerId)"><template v-for="(segment, segmentIndex) in highlightSegments(block.text)" :key="segmentIndex"><mark v-if="segment.highlighted" class="highlight-active">{{ segment.text }}</mark><template v-else>{{ segment.text }}</template></template></p>
         </div>
       </div>
     </div>
@@ -37,6 +38,7 @@
 import { computed, ref } from 'vue'
 import JobCardsTable from './job-cards/JobCardsTable.vue'
 import { useResearchStore } from '../stores/useResearchStore'
+import { splitHighlights, type HighlightSegment } from '../domain/transcript/splitHighlights'
 
 interface TranscriptBlock {
   speakerId: string
@@ -61,27 +63,15 @@ const floatingMenuPosition = ref({ x: 0, y: 0 })
 const selectedText = ref('')
 const selectedSpeakerId = ref('')
 
-// Transcript highlighting function
-function highlightTranscriptText(text: string): string {
-  if (!activeCardId.value) return text
-  
-  const activeCard = jobCards.value.find(card => card.id === activeCardId.value)
-  if (!activeCard) return text
-  
-  // Get all evidence text from the active card
+// Pick the active card's evidence and pass it to splitHighlights; the segments are rendered as text nodes, never as HTML
+function highlightSegments(text: string): HighlightSegment[] {
+  const activeCard = activeCardId.value
+    ? jobCards.value.find(card => card.id === activeCardId.value)
+    : undefined
+  if (!activeCard) return [{ text, highlighted: false }]
+
   const evidenceTexts = activeCard.evidence.map(e => e.text).filter(Boolean)
-  
-  let highlightedText = text
-  
-  // Highlight each evidence string in the transcript
-  evidenceTexts.forEach(evidenceText => {
-    if (evidenceText && text.includes(evidenceText)) {
-      const regex = new RegExp(`(${evidenceText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi')
-      highlightedText = highlightedText.replace(regex, '<mark class="highlight-active">$1</mark>')
-    }
-  })
-  
-  return highlightedText
+  return splitHighlights(text, evidenceTexts)
 }
 
 // Scroll-to-Source functionality
