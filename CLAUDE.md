@@ -46,14 +46,14 @@ npm run code-quality   # type-check + lint + test (run before committing)
 
 ## Hard constraints
 
-From `.github/prompts/system.prompt.md`, `.windsurf/skills/implement-feature/SKILL.md` and `docs/adr/`. Where those older prompt files still say "air-gapped" or "no cloud", the ADRs win.
+From `.github/prompts/system.prompt.md` and `docs/adr/`. Where that older prompt file still says "air-gapped" or "no cloud", the ADRs win.
 
 - **Privacy / personal data:** data is stored only in our own API and Postgres, hosted in the EU. No third-party analytics, trackers or cloud AI APIs. Collect only what a feature needs, document new personal data before shipping it, and make sure a user's or project's data can actually be deleted.
 - **AI work** runs in the browser in Web Workers, behind the `AnalysisProvider` interface (ADR 0003). Transcript text is never sent to a model provider. Load models with `dtype: 'fp16'` or quantized, and show progress state during download/warm-up.
 - **Vue:** Composition API with `<script setup lang="ts">` only. **Pinia** setup-style stores (`defineStore('id', () => {...})`) for shared state.
 - **Styling:** scoped CSS only, using native CSS nesting and custom properties (tokens in `src/styles/tokens.css`), with BEM / component-first class names. **No Tailwind** or other utility frameworks.
 - **Job-card scores** must always carry Evidence (quotes linked to transcript segments) so a human can verify them.
-- **Tests:** co-locate them as `*.spec.ts`. Mock transformers pipelines; never download real models in tests. Test worker communication with `postMessage` mocks. Test style guidance: `.windsurf/skills/write-unit-test/SKILL.md` (Vitest 4 notes in `.windsurf/skills/vitest-4-reference.md`).
+- **Tests:** co-locate them as `*.spec.ts`. Mock transformers pipelines; never download real models in tests. Test worker communication with `postMessage` mocks.
 
 ## Workflow conventions
 
