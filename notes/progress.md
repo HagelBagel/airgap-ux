@@ -731,3 +731,22 @@ CSS correctly code-split: `ResearchDashboard-*.css` (11.5 kB) emitted separately
 
 ### Next steps
 - None.
+
+## 2026-12-10 - HFP-022: create a job card from the keyboard (#45)
+
+### Files changed
+- `src/components/ResearchWorkbench.vue`: the transcript paragraph is focusable (`tabindex="0"`) and opens the "Create Card" menu on `keyup` from the current selection, as `mouseup` does. The menu is `role="toolbar"` with `aria-label="Selection actions"`; focus moves to its button when it opens from the keyboard; Esc closes it and returns focus to the paragraph; it closes when focus leaves it. A visually hidden `role="status"` region announces "Card created". The card text is the selection limited to the paragraph. The mouse and keyboard paths share `openMenuForSelection` / `selectedTextWithin`; `resetMenu()` clears the menu state. The new focus ring uses `--color-accent` in native nesting.
+- `src/components/ResearchWorkbench.keyboard.spec.ts` (new): 7 tests covering keyboard open, Esc, accessible name and announcement, creating a card, no reopen after Esc on an unchanged selection, an announcement for every creation, and Ctrl+A limited to the paragraph.
+- `docs/shortcuts.md`: started the list; untested parts and the announcement timing.
+- `notes/task-list.md`: ticked the item; added four follow-ups.
+
+### Key decisions
+- `keyup` on the paragraph rather than `selectionchange` or a separate button. Escape and Tab keyups are ignored, and after Esc the menu only reopens when the selected text changes.
+- Focusout with a null `relatedTarget` doesn't close the menu, so Safari mouse clicks (which don't focus the button) still work.
+- The live region is cleared, then set on `nextTick`, so a second card is announced too.
+- Built through the agent pipeline: A1, A2, A3, two fix rounds (S1–S5 and P1–P5, then a stronger live-region test). A1's first live-region test could never pass (MutationObserver records were already delivered before `takeRecords()`); A2 stopped on it and A1 rewrote it.
+
+### Next steps
+- Keyboard path that doesn't depend on selecting text (real browsers need caret browsing for Shift+arrows on plain text). Needs a design decision.
+- Check the "Card created" announcement with NVDA.
+- HFP-023 (#46) next: colour tokens and the results heading (owner chose to add it).

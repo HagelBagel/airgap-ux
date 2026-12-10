@@ -44,3 +44,15 @@ Known simplifications, taken on purpose. Fixed in the refactor pass of the block
 **Two rules keep it honest.** First, an entry in the security or personal data sections can't wait for its block if real researchers' data is going into the app. Fix it before anyone outside tries the app. Second, if the list grows faster than you resolve it, the slices are too big. Make them smaller.
 
 Over time, the Resolved section becomes a record of what you learned, entry by entry, and that's useful material for interviews.
+
+---
+
+# Shortcuts
+
+Known simplifications, taken on purpose. Fixed in the refactor pass of the block that resolves them.
+
+## Accessibility (by 17 Jan)
+- **"Card created" announcement is cleared and set again within one task.** `ResearchWorkbench.vue` clears the live region and refills it on `nextTick`. Some screen reader and browser pairs may merge that and stay silent on the second card. Check with NVDA; if it's silent, use a short `setTimeout` or alternate the message. (HFP-022, 10 Dec)
+
+## Testing (8 Feb – 7 Mar)
+- **Keyboard "Create Card" has gaps in its tests.** `ResearchWorkbench.keyboard.spec.ts` mocks `getSelection` (jsdom has no real selection or Tab order). Untested: limiting the card text to the paragraph on the mouse path, mouse-created cards not moving focus, Tab out of the menu closing it, a null `relatedTarget` on focusout being ignored, and real screen-reader output. (HFP-022, 10 Dec)
