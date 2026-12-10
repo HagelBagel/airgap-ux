@@ -26,6 +26,7 @@ Known simplifications, taken on purpose. Fixed in the refactor pass of the block
 - **Tag picker is a custom dropdown.** Mouse only; can't be reached or operated by keyboard. Native element or ARIA combobox? (3 Dec)
 
 ## Testing (8 Feb – 7 Mar)
+- **Workbench colours checked by numbers, not by eye.** HFP-023 contrast ratios were computed from the token hex values; nobody has looked at the new green button, highlight fill and underline in a browser. (HFP-023, 10 Dec)
 - **Upload flow has no tests.** Checked by hand with two sample files. Acceptance criteria are in the task description. (1 Dec)
 
 ## Trade-offs and debugging (8 Mar – 11 Apr)
@@ -55,4 +56,5 @@ Known simplifications, taken on purpose. Fixed in the refactor pass of the block
 - **"Card created" announcement is cleared and set again within one task.** `ResearchWorkbench.vue` clears the live region and refills it on `nextTick`. Some screen reader and browser pairs may merge that and stay silent on the second card. Check with NVDA; if it's silent, use a short `setTimeout` or alternate the message. (HFP-022, 10 Dec)
 
 ## Testing (8 Feb – 7 Mar)
+- **Workbench colours checked by numbers, not by eye.** HFP-023 contrast ratios were computed from the token hex values; nobody has looked at the new green button, highlight fill and underline in a browser. (HFP-023, 10 Dec)
 - **Keyboard "Create Card" has gaps in its tests.** `ResearchWorkbench.keyboard.spec.ts` mocks `getSelection` (jsdom has no real selection or Tab order). Untested: limiting the card text to the paragraph on the mouse path, mouse-created cards not moving focus, Tab out of the menu closing it, a null `relatedTarget` on focusout being ignored, and real screen-reader output. (HFP-022, 10 Dec)

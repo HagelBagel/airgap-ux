@@ -750,3 +750,22 @@ CSS correctly code-split: `ResearchDashboard-*.css` (11.5 kB) emitted separately
 - Keyboard path that doesn't depend on selecting text (real browsers need caret browsing for Shift+arrows on plain text). Needs a design decision.
 - Check the "Card created" announcement with NVDA.
 - HFP-023 (#46) next: colour tokens and the results heading (owner chose to add it).
+
+## 2026-12-10 - HFP-023: ResearchWorkbench colour tokens and results heading (#46)
+
+### Files changed
+- `src/components/ResearchWorkbench.vue`: an `h2` "Desired Outcomes" with the count ("1 outcome" / "N outcomes") above the job cards. No hex or `rgb()` literals left: borders, hover, menu surface and shadow, Create Card button (now `--color-accent` with hover/active tokens, nested), speaker label, selected block and highlighted quote all use tokens. The highlighted quote has a 2px `--color-accent` underline as a cue that doesn't rely on colour alone.
+- `src/styles/tokens.css`: new semantic tokens `--color-accent-hover`, `--color-accent-active`, `--color-on-accent`, `--color-highlight-bg` (forest-200); the palette header says forest is also the accent and the highlight colour.
+- `src/components/ResearchWorkbench.heading.spec.ts` (new): heading level and text, plural and singular count.
+- `docs/shortcuts.md`, `notes/task-list.md`: ticked both items; follow-ups for the remaining hard-coded spacing and the reuse of the new tokens.
+
+### Key decisions
+- Heading added (owner). `h2`, because the dashboard's only `h1` is the project name and the workbench sits right under it.
+- Blue became the project's forest-green accent; the tokens have no blue. The old blue button with white text was 3.68:1 (an AA fail); now 6.39:1.
+- The highlight no longer uses amber, which the tokens reserve for tension. Its fill is too faint on its own (1.41:1 on white), so the underline is the cue (at least 4.55:1 in every state).
+- Comments state the contrast requirement rather than measured numbers, so they don't go stale when a token changes.
+- Built through the agent pipeline: A1, A2, A3, two fix rounds (S1, P1, P2; then S6, S7, P4).
+
+### Next steps
+- Look at the new colours in the browser.
+- The follow-ups in `notes/task-list.md` (spacing tokens, reuse of the new tokens).
