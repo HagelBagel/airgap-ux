@@ -1,5 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { describe, it, expect, vi } from 'vitest'
+import { afterEach } from 'vitest'
 import ResearchWorkbench from './ResearchWorkbench.vue'
 
 const makeCard = (id: string) => ({
@@ -37,6 +38,17 @@ describe('ResearchWorkbench - results heading', () => {
     })
 
     expect(wrapper.text()).toContain('2 outcomes')
+  })
+
+  // Restore the file's normal two-card mock, so the doMock in the singular test does not leak into later tests.
+  afterEach(() => {
+    vi.resetModules()
+    vi.doMock('../stores/useResearchStore', () => ({
+      useResearchStore: () => ({
+        createManualCard: vi.fn(),
+        currentProject: { jobCards: [makeCard('a'), makeCard('b')] }
+      })
+    }))
   })
 
   it('uses the singular "1 outcome" when there is exactly one job card', async () => {
