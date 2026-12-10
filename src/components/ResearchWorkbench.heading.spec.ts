@@ -1,0 +1,41 @@
+import { mount } from '@vue/test-utils'
+import { describe, it, expect, vi } from 'vitest'
+import ResearchWorkbench from './ResearchWorkbench.vue'
+
+const makeCard = (id: string) => ({
+  id,
+  description: `Outcome ${id}`,
+  averageImportance: 8,
+  averageSatisfaction: 3,
+  opportunityScore: 13,
+  hasTension: false,
+  speakerOutcomes: [],
+  evidence: [{ speakerId: 'Speaker 1', text: 'slow search' }]
+})
+
+vi.mock('../stores/useResearchStore', () => ({
+  useResearchStore: () => ({
+    createManualCard: vi.fn(),
+    currentProject: { jobCards: [makeCard('a'), makeCard('b')] }
+  })
+}))
+
+describe('ResearchWorkbench - results heading', () => {
+  // The dashboard page owns the only <h1> (the project name), so the results heading is the next level down.
+  it('has a level-2 "Desired Outcomes" heading above the results', () => {
+    const wrapper = mount(ResearchWorkbench, {
+      props: { transcriptBlocks: [{ speakerId: 'Speaker 1', text: 'slow search' }] }
+    })
+
+    const headings = wrapper.findAll('h1, h2, h3, h4, h5, h6')
+    expect(headings.map((h) => [h.element.tagName, h.text()])).toEqual([['H2', 'Desired Outcomes']])
+  })
+
+  it('shows the outcome count next to the heading', () => {
+    const wrapper = mount(ResearchWorkbench, {
+      props: { transcriptBlocks: [{ speakerId: 'Speaker 1', text: 'slow search' }] }
+    })
+
+    expect(wrapper.text()).toContain('2 outcomes')
+  })
+})
