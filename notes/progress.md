@@ -698,3 +698,17 @@ CSS correctly code-split: `ResearchDashboard-*.css` (11.5 kB) emitted separately
 
 ### Next steps
 - The HFP-019 criterion "`npm run build` passes" is not met: `vue-tsc -b` fails with pre-existing readonly-type errors (see HFP-027 in `notes/task-list.md`).
+
+## 2026-12-10 - HFP-018: upgrade the frontend to Vitest 5 (#41)
+
+### Files changed
+- `package.json`, `package-lock.json`: `vitest` `^4.1.5` to `^5.1.2` (matches `server/`).
+- `CLAUDE.md`: removed the dead `.windsurf/skills/write-unit-test` and `vitest-4-reference.md` pointers from the Tests bullet.
+- `notes/task-list.md`: ticked the item; added a follow-on for the other dead `.windsurf` reference.
+
+### Key decisions
+- No config or spec changes were needed: `vite.config.ts` and all 98 tests pass unchanged on Vitest 5, jsdom kept.
+- The `.windsurf/` docs criterion could not be met (folder deleted in `a6876f9`); the references were removed instead of recreating the files.
+
+### Next steps
+- Fix the remaining `.windsurf/skills/implement-feature/SKILL.md` reference in CLAUDE.md (task-list).

@@ -53,7 +53,7 @@ From `.github/prompts/system.prompt.md`, `.windsurf/skills/implement-feature/SKI
 - **Vue:** Composition API with `<script setup lang="ts">` only. **Pinia** setup-style stores (`defineStore('id', () => {...})`) for shared state.
 - **Styling:** scoped CSS only, using native CSS nesting and custom properties (tokens in `src/styles/tokens.css`), with BEM / component-first class names. **No Tailwind** or other utility frameworks.
 - **Job-card scores** must always carry Evidence (quotes linked to transcript segments) so a human can verify them.
-- **Tests:** co-locate them as `*.spec.ts`. Mock transformers pipelines; never download real models in tests. Test worker communication with `postMessage` mocks. Test style guidance: `.windsurf/skills/write-unit-test/SKILL.md` (Vitest 4 notes in `.windsurf/skills/vitest-4-reference.md`).
+- **Tests:** co-locate them as `*.spec.ts`. Mock transformers pipelines; never download real models in tests. Test worker communication with `postMessage` mocks.
 
 ## Workflow conventions
 
