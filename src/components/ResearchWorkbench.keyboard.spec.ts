@@ -11,6 +11,9 @@ const realGetSelection = window.getSelection.bind(window)
 const mockGetSelection = vi.fn()
 Object.defineProperty(window, 'getSelection', { value: mockGetSelection, writable: true })
 
+const originalRangeRect = Range.prototype.getBoundingClientRect as (() => DOMRect) | undefined
+let restoreRange = false
+
 const blocks = [{ speakerId: 'Speaker 1', text: 'Test content' }]
 
 // Opens the menu with keyboard events only: no mouse events are fired.
@@ -31,6 +34,12 @@ describe('ResearchWorkbench - create a job card from the keyboard', () => {
   })
 
   afterEach(() => {
+    if (restoreRange) {
+      if (originalRangeRect) Range.prototype.getBoundingClientRect = originalRangeRect
+      else delete (Range.prototype as Partial<Range>).getBoundingClientRect
+      restoreRange = false
+    }
+    mockGetSelection.mockReset()
     document.body.innerHTML = ''
   })
 
@@ -88,19 +97,20 @@ describe('ResearchWorkbench - create a job card from the keyboard', () => {
   it('changes the live region text for each of two consecutive card creations', async () => {
     const wrapper = await openWithKeyboard()
     const region = wrapper.find('[aria-live]').element
-    const observer = new MutationObserver(() => {})
+    const records: MutationRecord[] = []
+    const observer = new MutationObserver((r) => records.push(...r))
     observer.observe(region, { childList: true, characterData: true, subtree: true })
 
     await wrapper.find('.floating-menu button').trigger('click')
     await flushPromises()
-    observer.takeRecords()
+    records.length = 0
 
     await wrapper.find('.transcript-block p').trigger('keyup', { key: 'ArrowRight', shiftKey: true })
     await flushPromises()
     await wrapper.find('.floating-menu button').trigger('click')
     await flushPromises()
 
-    expect(observer.takeRecords().length).toBeGreaterThan(0)
+    expect(records.length).toBeGreaterThan(0)
     observer.disconnect()
   })
 
@@ -108,6 +118,7 @@ describe('ResearchWorkbench - create a job card from the keyboard', () => {
     mockGetSelection.mockImplementation(realGetSelection)
     // jsdom has no layout, so Range has no getBoundingClientRect
     Range.prototype.getBoundingClientRect = () => new DOMRect(0, 0, 0, 0)
+    restoreRange = true
     const wrapper = mount(ResearchWorkbench, {
       props: {
         transcriptBlocks: [
