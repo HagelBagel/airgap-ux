@@ -1,4 +1,4 @@
-import type { DeepReadonly, JobCard } from '../../domain/types'
+import type { ReadonlyDeep, JobCard } from '../../domain/types'
 
 /**
  * Exports job cards as speaker-level outcomes in CSV format.
@@ -6,7 +6,7 @@ import type { DeepReadonly, JobCard } from '../../domain/types'
  *
  * CSV columns: title, speaker, importance, satisfaction, evidence
  */
-export async function exportCsv(cards: readonly DeepReadonly<JobCard>[], projectName: string): Promise<void> {
+export async function exportCsv(cards: readonly ReadonlyDeep<JobCard>[], projectName: string): Promise<void> {
   // CSV header
   const headers = ['title', 'speaker', 'importance', 'satisfaction', 'evidence']
   

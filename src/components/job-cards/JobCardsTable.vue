@@ -2,10 +2,10 @@
 import { computed, ref, watch } from 'vue'
 import { useResearchStore } from '../../stores/useResearchStore'
 import JobCard from './JobCard.vue'
-import type { DeepReadonly, JobCard as JobCardType } from '../../domain/types'
+import type { ReadonlyDeep, JobCard as JobCardType } from '../../domain/types'
 
 const props = defineProps<{
-  cards: readonly DeepReadonly<JobCardType>[]
+  cards: readonly ReadonlyDeep<JobCardType>[]
   activeCardId?: string | null
 }>()
 

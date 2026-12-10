@@ -49,10 +49,10 @@ export interface JobCard {
 }
 
 /** Recursively readonly view of a type, for code that only reads (e.g. data from the readonly store). */
-export type DeepReadonly<T> = T extends readonly (infer U)[]
-  ? readonly DeepReadonly<U>[]
+export type ReadonlyDeep<T> = T extends readonly (infer U)[]
+  ? readonly ReadonlyDeep<U>[]
   : T extends object
-    ? { readonly [K in keyof T]: DeepReadonly<T[K]> }
+    ? { readonly [K in keyof T]: ReadonlyDeep<T[K]> }
     : T;
 
 /** Full state of a research project persisted in IndexedDB. */

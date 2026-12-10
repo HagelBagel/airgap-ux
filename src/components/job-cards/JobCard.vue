@@ -3,10 +3,10 @@ import { ref, computed, watch, onBeforeUnmount } from 'vue'
 import { useResearchStore } from '../../stores/useResearchStore'
 import TensionMapBadge from '../tension-map/TensionMapBadge.vue'
 import JobCardEvidencePanel from './JobCardEvidencePanel.vue'
-import type { DeepReadonly, JobCard } from '../../domain/types'
+import type { ReadonlyDeep, JobCard } from '../../domain/types'
 
 const props = defineProps<{
-  card: DeepReadonly<JobCard>
+  card: ReadonlyDeep<JobCard>
   isSelected?: boolean
   isHovered?: boolean
 }>()
