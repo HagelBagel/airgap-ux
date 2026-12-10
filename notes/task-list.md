@@ -66,6 +66,7 @@ The app is called **AirGap UX**, not "Sovereign JTBD", and must not use the bran
 - [x] Resolve `vite-plugin-pwa` peer conflict with Vite 8 (npm needs `--legacy-peer-deps`)
 - [ ] HFP-027: fix the `npm run build` errors and make `code-quality` catch build-mode type errors. `vue-tsc -b` reports 4 readonly-type errors (ProcessingStatus.vue:29 and :34 TS2345, ResearchWorkbench.vue:14 TS4104, ResearchDashboard.vue:137 TS4104), probably from making `currentProject` readonly in HFP-017 (#61). They also fail on main. `code-quality` misses them because `type-check` (`vue-tsc --noEmit`) checks no files at all: the root `tsconfig.json` has `"files": []` and only `references`, which are followed only with `-b` (#63)
 - [x] Upgrade the frontend from Vitest 4 to Vitest 5 so it matches `server/` (found 2026-11-06 in HFP-005; HFP-018, #41)
+- [ ] Try `pool: 'vmThreads'` (or `isolate: false`) in `vite.config.ts`: Vitest 5 reports jsdom is set up 14 times per run (~67 s of environment time). Measure before/after (found in HFP-018)
 
 ## ResearchWorkbench follow-ups (found 2026-10-26)
 
