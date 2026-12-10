@@ -51,6 +51,9 @@
   --color-text-muted: var(--c-slate-500);
   --color-accent:     var(--c-forest-700);
   --color-accent-bg:  var(--c-forest-50);
+  --color-accent-hover:  var(--c-forest-800);
+  --color-accent-active: var(--c-forest-900);
+  --color-on-accent:  var(--c-white);
   --color-danger:     var(--c-red-700);
   --color-danger-bg:  var(--c-red-50);
 

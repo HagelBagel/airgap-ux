@@ -10,7 +10,11 @@
       </div>
     </div>
     <div class="job-cards-column">
-      <JobCardsTable 
+      <div class="job-cards-column__header">
+        <h2 class="job-cards-column__title">Desired Outcomes</h2>
+        <span class="job-cards-column__count">{{ outcomeCountLabel }}</span>
+      </div>
+      <JobCardsTable
         :cards="jobCards" 
         :active-card-id="activeCardId" 
         @card-hover="activeCardId = $event" 
@@ -58,6 +62,10 @@ defineProps<Props>()
 
 const store = useResearchStore()
 const jobCards = computed(() => store.currentProject?.jobCards ?? [])
+const outcomeCountLabel = computed(() => {
+  const count = jobCards.value.length
+  return `${count} ${count === 1 ? 'outcome' : 'outcomes'}`
+})
 
 // Card hover sync state
 const activeCardId = ref<string | null>(null)
@@ -228,12 +236,30 @@ function createCard(): void {
 .transcript-column {
   overflow-y: auto;
   padding: 1rem;
-  border-right: 1px solid #e5e7eb;
+  border-right: 1px solid var(--color-border);
 }
 
 .job-cards-column {
   overflow-y: auto;
   padding: 1rem;
+}
+
+.job-cards-column__header {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.job-cards-column__title {
+  margin: 0;
+  font-size: var(--text-xl);
+  color: var(--color-text);
+}
+
+.job-cards-column__count {
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
 }
 
 .transcript-container {
@@ -248,7 +274,7 @@ function createCard(): void {
   display: inline-block;
   font-size: 0.875rem;
   font-weight: 600;
-  color: #6b7280;
+  color: var(--c-slate-600);
   margin-bottom: 0.25rem;
 }
 
@@ -260,7 +286,7 @@ function createCard(): void {
 }
 
 .transcript-block p:hover {
-  background-color: rgba(59, 130, 246, 0.05);
+  background-color: var(--color-accent-bg);
 }
 
 .research-workbench__announcer {
@@ -275,16 +301,16 @@ function createCard(): void {
 .floating-menu {
   position: fixed;
   z-index: 1000;
-  background: white;
-  border: 1px solid #e5e7eb;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: 6px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  box-shadow: var(--shadow-lg);
   padding: 4px;
 }
 
 .create-card-btn {
-  background: #3b82f6;
-  color: white;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
   border: none;
   padding: 6px 12px;
   border-radius: 4px;
@@ -297,20 +323,20 @@ function createCard(): void {
     outline: 2px solid var(--color-accent);
     outline-offset: 2px;
   }
-}
 
-.create-card-btn:hover {
-  background: #2563eb;
-}
+  &:hover {
+    background: var(--color-accent-hover);
+  }
 
-.create-card-btn:active {
-  background: #1d4ed8;
+  &:active {
+    background: var(--color-accent-active);
+  }
 }
 
 /* Transcript highlighting */
 .highlight-active {
-  background-color: rgba(250, 204, 21, 0.3);
-  color: #854d0e;
+  background-color: var(--c-amber-200);
+  color: var(--color-text);
   padding: 1px 2px;
   border-radius: 2px;
   transition: background-color 0.2s ease-in-out;
@@ -318,8 +344,8 @@ function createCard(): void {
 
 /* Scroll-to-Source highlighting */
 .transcript-block--highlighted {
-  background-color: rgba(59, 130, 246, 0.1);
-  border-left: 3px solid #3b82f6;
+  background-color: var(--c-forest-100);
+  border-left: 3px solid var(--color-accent);
   transition: all 0.3s ease-in-out;
 }
 </style>
