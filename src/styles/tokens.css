@@ -2,7 +2,8 @@
  * Design Tokens — AirGap UX
  *
  * Palette logic:
- *   Forest Greens   → high-opportunity scores (> 15)
+ *   Forest Greens   → high-opportunity scores (> 15);
+ *                     also the accent and the transcript highlight/selection colour
  *   Sage Greens     → moderate-opportunity scores (10 – 15)
  *   Slate Blue-Grey → low-priority / satisfied jobs (< 10)
  *   Warm Ambers     → tension / speaker conflict

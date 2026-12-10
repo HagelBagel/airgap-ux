@@ -271,7 +271,7 @@ function createCard(): void {
 }
 
 .speaker-id {
-  /* Not --color-text-muted: that is only 4.02:1 on the selected block's forest-100 */
+  /* Must stay at least 4.5:1 on the selected block's background, which --color-text-muted does not reach */
   display: inline-block;
   font-size: 0.875rem;
   font-weight: 600;
@@ -338,7 +338,7 @@ function createCard(): void {
 .highlight-active {
   background-color: var(--color-highlight-bg);
   color: var(--color-text);
-  /* Non-colour cue: the fill alone is only 1.25:1 against white; the underline is 6.39:1 on white, 5.41:1 on forest-100 */
+  /* The fill alone is too faint to be the cue, so the underline carries it and must stay at least 3:1 against --color-highlight-bg and the block backgrounds */
   text-decoration: underline;
   text-decoration-color: var(--color-accent);
   text-decoration-thickness: 2px;
