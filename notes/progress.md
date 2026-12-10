@@ -708,7 +708,8 @@ CSS correctly code-split: `ResearchDashboard-*.css` (11.5 kB) emitted separately
 
 ### Key decisions
 - No config or spec changes were needed: `vite.config.ts` and all 98 tests pass unchanged on Vitest 5, jsdom kept.
+- Also fixed the dead `implement-feature` skill reference at CLAUDE.md:49 (fix round 1).
 - The `.windsurf/` docs criterion could not be met (folder deleted in `a6876f9`); the references were removed instead of recreating the files.
 
 ### Next steps
-- Fix the remaining `.windsurf/skills/implement-feature/SKILL.md` reference in CLAUDE.md (task-list).
+- None.

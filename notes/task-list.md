@@ -66,7 +66,6 @@ The app is called **AirGap UX**, not "Sovereign JTBD", and must not use the bran
 - [x] Resolve `vite-plugin-pwa` peer conflict with Vite 8 (npm needs `--legacy-peer-deps`)
 - [ ] HFP-027: fix the `npm run build` errors and make `code-quality` catch build-mode type errors. `vue-tsc -b` reports 4 readonly-type errors (ProcessingStatus.vue:29 and :34 TS2345, ResearchWorkbench.vue:14 TS4104, ResearchDashboard.vue:137 TS4104), probably from making `currentProject` readonly in HFP-017 (#61). They also fail on main. `code-quality` misses them because `type-check` (`vue-tsc --noEmit`) checks no files at all: the root `tsconfig.json` has `"files": []` and only `references`, which are followed only with `-b` (#63)
 - [x] Upgrade the frontend from Vitest 4 to Vitest 5 so it matches `server/` (found 2026-11-06 in HFP-005; HFP-018, #41)
-- [ ] Fix the dead `.windsurf/skills/implement-feature/SKILL.md` reference in CLAUDE.md's Hard constraints intro (the `.windsurf/` folder was deleted in `a6876f9`; found in HFP-018)
 
 ## ResearchWorkbench follow-ups (found 2026-10-26)
 
