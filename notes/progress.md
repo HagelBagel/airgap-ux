@@ -698,3 +698,21 @@ CSS correctly code-split: `ResearchDashboard-*.css` (11.5 kB) emitted separately
 
 ### Next steps
 - The HFP-019 criterion "`npm run build` passes" is not met: `vue-tsc -b` fails with pre-existing readonly-type errors (see HFP-027 in `notes/task-list.md`).
+
+## 2026-12-10 - HFP-027: readonly job cards and a type-check that checks (#63)
+
+### Files changed
+- `package.json`: `type-check` is now `vue-tsc -b`, so it follows the root `tsconfig.json` references (app + node). Before, `vue-tsc --noEmit` checked no files. Build info goes to gitignored `node_modules/.tmp/*.tsbuildinfo`; nothing is emitted.
+- `CLAUDE.md`: Commands line for `type-check`.
+- `src/domain/types.ts`: new framework-free `ReadonlyDeep<T>`.
+- `src/services/export/exportCsv.ts`, `exportJson.ts`, `src/components/job-cards/JobCardsTable.vue`, `JobCard.vue`: take `readonly ReadonlyDeep<JobCard>[]` / `ReadonlyDeep<JobCard>`.
+- `src/components/job-cards/JobCardEvidencePanel.vue`: `readonly Evidence[]`; `src/components/ResearchWorkbench.vue`: `transcriptBlocks` is `readonly TranscriptBlock[]`.
+
+### Key decisions
+- `currentProject` stays readonly; read-only consumers take readonly types, no casts.
+- Own `ReadonlyDeep` instead of Vue's `DeepReadonly`, to keep `src/domain` and `src/services` free of Vue. Named differently so auto-import can't mix them up (review finding S2).
+- Store `readonly()` is deep, so the job-card types needed deep readonly; `transcriptBlocks` and evidence only need a shallow readonly array.
+- Built through the agent pipeline: A2, A3, one fix round (rename).
+
+### Next steps
+- `server/` type-check is still outside `code-quality` (task-list).
