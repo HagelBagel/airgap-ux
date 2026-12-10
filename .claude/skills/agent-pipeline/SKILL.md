@@ -57,6 +57,8 @@ Run the `mattpocock-skills:code-review` skill yourself with fixed point `main` a
 
 Show the owner every finding as one numbered list, keeping the two axes apart (`S1, S2, …` for Standards, `P1, P2, …` for Spec). Each line: severity (`bug` / `standard` / `judgement`), one-sentence finding, file:line, and your recommendation (`fix` / `skip`, with a reason in a few words). The owner answers like "fix S1, P2".
 
+Keep the S and P lists to things the owner decides. Findings that step 7 covers anyway (progress entry, task-list tick, what the PR body should say) go in a separate short **Bookkeeping** list, not numbered and not up for triage. When both axes report the same finding, list it once, under the axis it fits best. In A3's brief, say that bookkeeping is handled at wrap-up, so it isn't reported as a finding.
+
 Route each chosen fix: a missing or wrong test goes to A1, everything else to A2. Continue the same agents with SendMessage; if an agent's id is gone (new session), dispatch a fresh one with the same brief plus the findings. Then verify again (step 4) and re-review with a fresh A3 over the fix commits only (fixed point: the commit before the fixes).
 
 At most **2** fix rounds. Findings still open after that go to the owner as a list, and the PR is opened anyway.
