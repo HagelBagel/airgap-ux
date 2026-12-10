@@ -71,7 +71,11 @@ The app is called **AirGap UX**, not "Sovereign JTBD", and must not use the bran
 ## ResearchWorkbench follow-ups (found 2026-10-26)
 
 - [x] Remove `v-html` from transcript rendering: transcript and evidence text are inserted as raw HTML (XSS risk once researchers upload transcripts). Render highlights as text nodes instead (HFP-009, #32)
-- [ ] Make the "Create Card" floating menu keyboard-accessible (currently mouse-selection only; WCAG 2.2 AA)
+- [x] Make the "Create Card" floating menu keyboard-accessible (currently mouse-selection only; WCAG 2.2 AA) (HFP-022, #45)
+- [ ] Keyboard path that doesn't depend on selecting text: in real browsers Shift+arrows only select non-editable transcript text with caret browsing (F7) on. E.g. a per-segment "Create card from segment" button. Needs a design decision (found 2026-12-10 in HFP-022)
+- [ ] Mouse selections (drag, double-click) open the menu but don't move focus into it; Cmd+A on a Mac and touch selection are untested (found 2026-12-10 in HFP-022)
+- [ ] Gather the floating-menu state in `ResearchWorkbench.vue` (`showFloatingMenu`, `selectedText`, `selectedSpeakerId`, `floatingMenuPosition`, `focusReturnTarget`, `dismissedText`) into one object or a small composable; `dismissedText` is written in five places (HFP-022 review S7/S8, 2026-12-10)
+- [ ] Shared test helper for the `useResearchStore` mock and the `window.getSelection` mock, now copied into three `ResearchWorkbench*.spec.ts` files (HFP-022 review S6, 2026-12-10)
 - [ ] Replace hard-coded colours in `ResearchWorkbench.vue` with tokens from `src/styles/tokens.css`
 - [ ] Decide whether to bring back the "Desired Outcomes / N outcomes" heading that the stub in `a6876f9` added
 - [ ] Click-to-scroll (`scrollToEvidence`) still matches evidence case-sensitively with `includes`, so it can miss a block that the highlight (case-insensitive since HFP-009) marks. Use `splitHighlights` or the same matching rule (found 2026-12-09 in HFP-009)
