@@ -111,6 +111,7 @@ describe('ResearchWorkbench - create a job card from the keyboard', () => {
     await flushPromises()
 
     expect(records.length).toBeGreaterThan(0)
+    expect(region.textContent?.trim()).not.toBe('')
     observer.disconnect()
   })
 
