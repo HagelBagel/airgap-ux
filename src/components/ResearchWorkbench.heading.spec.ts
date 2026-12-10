@@ -38,4 +38,22 @@ describe('ResearchWorkbench - results heading', () => {
 
     expect(wrapper.text()).toContain('2 outcomes')
   })
+
+  it('uses the singular "1 outcome" when there is exactly one job card', async () => {
+    vi.resetModules()
+    vi.doMock('../stores/useResearchStore', () => ({
+      useResearchStore: () => ({
+        createManualCard: vi.fn(),
+        currentProject: { jobCards: [makeCard('a')] }
+      })
+    }))
+    const { default: Workbench } = await import('./ResearchWorkbench.vue')
+
+    const wrapper = mount(Workbench, {
+      props: { transcriptBlocks: [{ speakerId: 'Speaker 1', text: 'slow search' }] }
+    })
+
+    expect(wrapper.text()).toContain('1 outcome')
+    expect(wrapper.text()).not.toContain('1 outcomes')
+  })
 })
