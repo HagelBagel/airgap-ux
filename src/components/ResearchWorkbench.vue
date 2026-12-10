@@ -271,6 +271,7 @@ function createCard(): void {
 }
 
 .speaker-id {
+  /* Not --color-text-muted: that is only 4.02:1 on the selected block's forest-100 */
   display: inline-block;
   font-size: 0.875rem;
   font-weight: 600;
@@ -335,8 +336,13 @@ function createCard(): void {
 
 /* Transcript highlighting */
 .highlight-active {
-  background-color: var(--c-amber-200);
+  background-color: var(--color-highlight-bg);
   color: var(--color-text);
+  /* Non-colour cue: the fill alone is only 1.25:1 against white; the underline is 6.39:1 on white, 5.41:1 on forest-100 */
+  text-decoration: underline;
+  text-decoration-color: var(--color-accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 2px;
   padding: 1px 2px;
   border-radius: 2px;
   transition: background-color 0.2s ease-in-out;
