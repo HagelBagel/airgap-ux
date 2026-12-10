@@ -46,7 +46,7 @@ npm run code-quality   # type-check + lint + test (run before committing)
 
 ## Hard constraints
 
-From `.github/prompts/system.prompt.md` and `docs/adr/`. Where that older prompt file still say "air-gapped" or "no cloud", the ADRs win.
+From `.github/prompts/system.prompt.md` and `docs/adr/`. Where that older prompt file still says "air-gapped" or "no cloud", the ADRs win.
 
 - **Privacy / personal data:** data is stored only in our own API and Postgres, hosted in the EU. No third-party analytics, trackers or cloud AI APIs. Collect only what a feature needs, document new personal data before shipping it, and make sure a user's or project's data can actually be deleted.
 - **AI work** runs in the browser in Web Workers, behind the `AnalysisProvider` interface (ADR 0003). Transcript text is never sent to a model provider. Load models with `dtype: 'fp16'` or quantized, and show progress state during download/warm-up.
