@@ -5,7 +5,7 @@
         <div v-for="(block, index) in transcriptBlocks" :key="index" class="transcript-block">
           <span class="speaker-id">{{ block.speakerId }}</span>
           <!-- Keep the contents of this <p> on one line: whitespace between the <template>/<mark> nodes would render as extra spaces in the transcript text. -->
-          <p @mouseup="handleSelection($event, block.speakerId)"><template v-for="(segment, segmentIndex) in highlightSegments(block.text)" :key="segmentIndex"><mark v-if="segment.highlighted" class="highlight-active">{{ segment.text }}</mark><template v-else>{{ segment.text }}</template></template></p>
+          <p ref="transcriptParagraphs" tabindex="0" @mouseup="handleSelection($event, block.speakerId)" @keyup="handleKeyboardSelection($event, block.speakerId)"><template v-for="(segment, segmentIndex) in highlightSegments(block.text)" :key="segmentIndex"><mark v-if="segment.highlighted" class="highlight-active">{{ segment.text }}</mark><template v-else>{{ segment.text }}</template></template></p>
         </div>
       </div>
     </div>
@@ -22,20 +22,24 @@
     <div 
       v-if="showFloatingMenu" 
       class="floating-menu"
+      role="toolbar"
+      aria-label="Selection actions"
+      @keydown.esc="closeMenuToTranscript"
       :style="{ 
         left: floatingMenuPosition.x + 'px', 
         top: floatingMenuPosition.y + 'px'
       }"
     >
-      <button @click="createCard" class="create-card-btn">
+      <button ref="createCardButton" @click="createCard" class="create-card-btn">
         Create Card
       </button>
     </div>
+    <div class="visually-hidden" role="status" aria-live="polite">{{ announcement }}</div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import JobCardsTable from './job-cards/JobCardsTable.vue'
 import { useResearchStore } from '../stores/useResearchStore'
 import { splitHighlights, type HighlightSegment } from '../domain/transcript/splitHighlights'
@@ -62,6 +66,10 @@ const showFloatingMenu = ref(false)
 const floatingMenuPosition = ref({ x: 0, y: 0 })
 const selectedText = ref('')
 const selectedSpeakerId = ref('')
+const createCardButton = ref<HTMLButtonElement | null>(null)
+const transcriptParagraphs = ref<HTMLElement[]>([])
+const announcement = ref('')
+let lastParagraph: HTMLElement | null = null
 
 // Pick the active card's evidence and pass it to splitHighlights; the segments are rendered as text nodes, never as HTML
 function highlightSegments(text: string): HighlightSegment[] {
@@ -134,8 +142,46 @@ function handleSelection(event: MouseEvent, speakerId: string): void {
   }
 }
 
+// Keyboard selection (Shift+arrows, Ctrl+A, ...): open the menu next to the selection and move focus into it
+function handleKeyboardSelection(event: KeyboardEvent, speakerId: string): void {
+  // Leaving the menu (Esc) or tabbing through must not reopen it
+  if (event.key === 'Escape' || event.key === 'Tab') return
+
+  const selection = window.getSelection()
+  if (!selection || selection.isCollapsed) {
+    showFloatingMenu.value = false
+    return
+  }
+
+  const text = selection.toString().trim()
+  if (!text) return
+
+  selectedText.value = text
+  selectedSpeakerId.value = speakerId
+  lastParagraph = event.currentTarget as HTMLElement | null
+
+  const rangeRect = selection.rangeCount > 0 ? selection.getRangeAt(0).getBoundingClientRect() : null
+  const rect = rangeRect && (rangeRect.width || rangeRect.height) ? rangeRect : lastParagraph?.getBoundingClientRect()
+  floatingMenuPosition.value = { x: (rect?.left ?? 0), y: (rect?.bottom ?? 0) + 4 }
+  showFloatingMenu.value = true
+  void nextTick(() => createCardButton.value?.focus())
+}
+
+function closeMenuToTranscript(): void {
+  showFloatingMenu.value = false
+  selectedText.value = ''
+  selectedSpeakerId.value = ''
+  void nextTick(() => {
+    const target = lastParagraph ?? transcriptParagraphs.value[0]
+    target?.focus()
+  })
+}
+
 function createCard(): void {
+  const wasKeyboard = lastParagraph !== null && document.activeElement === createCardButton.value
   store.createManualCard(selectedText.value, selectedSpeakerId.value)
+  announcement.value = 'Job card created from the selected text'
+  if (wasKeyboard) void nextTick(() => lastParagraph?.focus())
   
   // Reset selection
   showFloatingMenu.value = false
@@ -190,6 +236,15 @@ function createCard(): void {
   background-color: rgba(59, 130, 246, 0.05);
 }
 
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .floating-menu {
   position: fixed;
   z-index: 1000;
@@ -214,6 +269,11 @@ function createCard(): void {
 
 .create-card-btn:hover {
   background: #2563eb;
+}
+
+.create-card-btn:focus-visible {
+  outline: 2px solid #1d4ed8;
+  outline-offset: 2px;
 }
 
 .create-card-btn:active {
