@@ -76,8 +76,10 @@ The app is called **AirGap UX**, not "Sovereign JTBD", and must not use the bran
 - [ ] Mouse selections (drag, double-click) open the menu but don't move focus into it; Cmd+A on a Mac and touch selection are untested (found 2026-12-10 in HFP-022)
 - [ ] Gather the floating-menu state in `ResearchWorkbench.vue` (`showFloatingMenu`, `selectedText`, `selectedSpeakerId`, `floatingMenuPosition`, `focusReturnTarget`, `dismissedText`) into one object or a small composable; `dismissedText` is written in five places (HFP-022 review S7/S8, 2026-12-10)
 - [ ] Shared test helper for the `useResearchStore` mock and the `window.getSelection` mock, now copied into three `ResearchWorkbench*.spec.ts` files (HFP-022 review S6, 2026-12-10)
-- [ ] Replace hard-coded colours in `ResearchWorkbench.vue` with tokens from `src/styles/tokens.css`
-- [ ] Decide whether to bring back the "Desired Outcomes / N outcomes" heading that the stub in `a6876f9` added
+- [x] Replace hard-coded colours in `ResearchWorkbench.vue` with tokens from `src/styles/tokens.css` (HFP-023, #46)
+- [ ] `ResearchWorkbench.vue` still hard-codes spacing, radius, font size and z-index (`padding: 4px`, `6px 12px`, `1rem`, `border-radius: 6px`, `0.875rem`, `z-index: 1000`) next to tokenised rules; use `--space-*`, `--radius-*`, `--text-*` (HFP-023 review, 2026-12-10)
+- [ ] Use the semantic tokens added in HFP-023 elsewhere: `FileDropzone.vue:175` hard-codes `--c-forest-800` for hover (`--color-accent-hover`), and several components put `--c-white` on an accent background (`--color-on-accent`). The selected transcript block still uses raw `--c-forest-100` (HFP-023 review, 2026-12-10)
+- [x] Decide whether to bring back the "Desired Outcomes / N outcomes" heading that the stub in `a6876f9` added: yes, as an `h2` with the count (HFP-023, #46)
 - [ ] Click-to-scroll (`scrollToEvidence`) still matches evidence case-sensitively with `includes`, so it can miss a block that the highlight (case-insensitive since HFP-009) marks. Use `splitHighlights` or the same matching rule (found 2026-12-09 in HFP-009)
 
 ## Analysis re-entry bug (found 2026-11-05)
