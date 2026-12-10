@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import ResearchWorkbench from './ResearchWorkbench.vue'
 
@@ -7,6 +7,7 @@ vi.mock('../stores/useResearchStore', () => ({
   useResearchStore: () => ({ createManualCard: mockCreateManualCard, currentProject: { jobCards: [] } })
 }))
 
+const realGetSelection = window.getSelection.bind(window)
 const mockGetSelection = vi.fn()
 Object.defineProperty(window, 'getSelection', { value: mockGetSelection, writable: true })
 
@@ -68,5 +69,59 @@ describe('ResearchWorkbench - create a job card from the keyboard', () => {
 
     expect(mockCreateManualCard).toHaveBeenCalledWith('selected text', 'Speaker 1')
     expect(wrapper.find('.floating-menu').exists()).toBe(false)
+  })
+
+  it('does not reopen the menu or steal focus on a later keyup with the same selection after Esc', async () => {
+    const wrapper = await openWithKeyboard()
+    await wrapper.find('.floating-menu').trigger('keydown', { key: 'Escape' })
+    await flushPromises()
+    const paragraph = wrapper.find('.transcript-block p')
+    ;(paragraph.element as HTMLElement).focus()
+
+    await paragraph.trigger('keyup', { key: 'Shift' })
+    await flushPromises()
+
+    expect(wrapper.find('.floating-menu').exists()).toBe(false)
+    expect(document.activeElement).toBe(paragraph.element)
+  })
+
+  it('changes the live region text for each of two consecutive card creations', async () => {
+    const wrapper = await openWithKeyboard()
+    const region = wrapper.find('[aria-live]').element
+    const observer = new MutationObserver(() => {})
+    observer.observe(region, { childList: true, characterData: true, subtree: true })
+
+    await wrapper.find('.floating-menu button').trigger('click')
+    await flushPromises()
+    observer.takeRecords()
+
+    await wrapper.find('.transcript-block p').trigger('keyup', { key: 'ArrowRight', shiftKey: true })
+    await flushPromises()
+    await wrapper.find('.floating-menu button').trigger('click')
+    await flushPromises()
+
+    expect(observer.takeRecords().length).toBeGreaterThan(0)
+    observer.disconnect()
+  })
+
+  it('limits the card text to the paragraph when the selection extends beyond it', async () => {
+    mockGetSelection.mockImplementation(realGetSelection)
+    // jsdom has no layout, so Range has no getBoundingClientRect
+    Range.prototype.getBoundingClientRect = () => new DOMRect(0, 0, 0, 0)
+    const wrapper = mount(ResearchWorkbench, {
+      props: {
+        transcriptBlocks: [
+          { speakerId: 'Speaker 1', text: 'First block' },
+          { speakerId: 'Speaker 2', text: 'Second block' }
+        ]
+      },
+      attachTo: document.body
+    })
+    window.getSelection()?.selectAllChildren(document.body)
+
+    await wrapper.find('.transcript-block p').trigger('keyup', { key: 'a', ctrlKey: true })
+    await wrapper.find('.floating-menu button').trigger('click')
+
+    expect(mockCreateManualCard).toHaveBeenCalledWith('First block', 'Speaker 1')
   })
 })
