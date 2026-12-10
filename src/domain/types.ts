@@ -48,6 +48,13 @@ export interface JobCard {
   hasBeenManuallyEdited?: boolean; // Set to true when manually merged or edited via UI
 }
 
+/** Recursively readonly view of a type, for code that only reads (e.g. data from the readonly store). */
+export type ReadonlyDeep<T> = T extends readonly (infer U)[]
+  ? readonly ReadonlyDeep<U>[]
+  : T extends object
+    ? { readonly [K in keyof T]: ReadonlyDeep<T[K]> }
+    : T;
+
 /** Full state of a research project persisted in IndexedDB. */
 export interface ResearchProject {
   id: string;

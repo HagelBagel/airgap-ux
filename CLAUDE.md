@@ -22,7 +22,7 @@ npm run build          # vue-tsc -b && vite build
 npm test               # vitest run (all *.spec.ts)
 npx vitest run src/components/VaultSelector.spec.ts   # single test file
 npx vitest run -t "test name"                          # single test by name
-npm run type-check     # vue-tsc --noEmit
+npm run type-check     # vue-tsc -b (follows the app and node project references)
 npm run lint-check     # eslint src/ --max-warnings 0
 npm run code-quality   # type-check + lint + test (run before committing)
 ```
