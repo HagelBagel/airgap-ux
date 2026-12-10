@@ -10,7 +10,7 @@
     "code-quality": "npm run type-check && npm run lint-check && npm run test && npm run unused-check",
     "code-quality:fix": "npm run lint-fix && npm run type-check",
     "test": "vitest run",
-    "type-check": "vue-tsc --noEmit",
+    "type-check": "vue-tsc -b",
     "lint-check": "eslint src/ --max-warnings 0",
     "lint-fix": "eslint src/ --fix",
     "unused-check": "npm run lint-check",
