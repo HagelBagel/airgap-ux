@@ -1,4 +1,4 @@
-import type { JobCard } from '../../domain/types'
+import type { ReadonlyDeep, JobCard } from '../../domain/types'
 
 interface ExportItem {
   title: string
@@ -15,7 +15,7 @@ interface ExportItem {
  * Uses the File System Access API (showSaveFilePicker) when available,
  * falling back to a classic <a> download for older browsers.
  */
-export async function exportJson(cards: JobCard[], projectName: string): Promise<void> {
+export async function exportJson(cards: readonly ReadonlyDeep<JobCard>[], projectName: string): Promise<void> {
   // Flatten all speaker outcomes into export items
   const items: ExportItem[] = []
   

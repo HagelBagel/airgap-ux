@@ -46,7 +46,7 @@ interface TranscriptBlock {
 }
 
 interface Props {
-  transcriptBlocks: TranscriptBlock[]
+  transcriptBlocks: readonly TranscriptBlock[]
 }
 
 defineProps<Props>()

@@ -3,7 +3,7 @@ import { ref } from 'vue'
 import type { Evidence } from '../../domain/types'
 
 const props = defineProps<{
-  evidence: Evidence[]
+  evidence: readonly Evidence[]
 }>()
 
 const isOpen = ref(false)
