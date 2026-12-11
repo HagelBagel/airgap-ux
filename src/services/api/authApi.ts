@@ -1,5 +1,5 @@
 // Sign-in, sign-out and "who am I" against our own API (see server/src/auth).
-import { ApiError, request } from './projectsApi'
+import { ApiError, request } from './apiClient'
 
 export interface Me {
   id: string

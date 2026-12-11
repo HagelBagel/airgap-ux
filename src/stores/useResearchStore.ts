@@ -190,6 +190,7 @@ export const useResearchStore = defineStore('research', () => {
     usedFallback.value    = false;
     processingDetail.value = '';
     processingStartedAt.value = null;
+    openProjectRef      = null;
   }
 
   /**

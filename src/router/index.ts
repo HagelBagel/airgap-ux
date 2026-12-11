@@ -1,9 +1,9 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
-import { installAuthGuard } from './authGuard'
+import { installAuthGuard, SIGN_IN_PATH } from './authGuard'
 
 export const routes = [
   {
-    path: '/sign-in',
+    path: SIGN_IN_PATH,
     component: () => import('../views/SignInView.vue'),
   },
   {

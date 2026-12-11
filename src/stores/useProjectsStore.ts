@@ -64,6 +64,13 @@ export const useProjectsStore = defineStore('projects', () => {
     projects.value = projects.value.filter((p) => p.id !== id)
   }
 
+  /** Forgets everything; used when the user signs out. */
+  function reset(): void {
+    projects.value = []
+    status.value = 'idle'
+    error.value = null
+  }
+
   function byId(id: string): Project | undefined {
     return projects.value.find((p) => p.id === id)
   }
@@ -77,6 +84,7 @@ export const useProjectsStore = defineStore('projects', () => {
     create,
     remove,
     byId,
+    reset,
   }
 })
 

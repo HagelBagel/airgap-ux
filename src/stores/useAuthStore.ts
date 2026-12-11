@@ -1,6 +1,8 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import * as authApi from '../services/api/authApi'
+import { useProjectsStore } from './useProjectsStore'
+import { useResearchStore } from './useResearchStore'
 import type { Me } from '../services/api/authApi'
 
 export const useAuthStore = defineStore('auth', () => {
@@ -31,14 +33,20 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function signOut(): Promise<void> {
-    await authApi.signOut()
-    markSignedOut()
+    try {
+      await authApi.signOut()
+    } finally {
+      markSignedOut()
+    }
   }
 
   /** Called when the server says 401: the session is gone. */
   function markSignedOut(): void {
     user.value = null
     check = Promise.resolve()
+    // Nothing of the previous user may linger for the next one.
+    useProjectsStore().reset()
+    useResearchStore().resetProject()
   }
 
   return { user, isSignedIn, ensureChecked, signIn, signOut, markSignedOut }

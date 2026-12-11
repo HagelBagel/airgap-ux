@@ -1,8 +1,9 @@
 import type { Router } from 'vue-router'
-import { setUnauthorizedHandler } from '../services/api/projectsApi'
+import { setUnauthorizedHandler } from '../services/api/apiClient'
 import { useAuthStore } from '../stores/useAuthStore'
 
-const SIGN_IN_PATH = '/sign-in'
+/** The one place the sign-in path is spelled out. */
+export const SIGN_IN_PATH = '/sign-in'
 
 export function installAuthGuard(router: Router): void {
   router.beforeEach(async (to) => {

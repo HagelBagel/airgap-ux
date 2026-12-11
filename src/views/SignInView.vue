@@ -26,6 +26,10 @@ async function submit(): Promise<void> {
   error.value = null
   try {
     await auth.signIn(email.value, password.value)
+    if (!auth.isSignedIn) {
+      error.value = 'You were signed in, but your browser did not keep the session. Please try again.'
+      return
+    }
     await router.push(targetAfterSignIn())
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e)

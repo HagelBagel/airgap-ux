@@ -1,13 +1,18 @@
 <script setup lang="ts">
 import { RouterLink, useRouter } from 'vue-router'
+import { SIGN_IN_PATH } from '../router/authGuard'
 import { useAuthStore } from '../stores/useAuthStore'
 
 const auth = useAuthStore()
 const router = useRouter()
 
 async function signOut(): Promise<void> {
-  await auth.signOut()
-  await router.push('/sign-in')
+  try {
+    await auth.signOut()
+  } catch {
+    // The store has cleared local state anyway; leave the screen regardless.
+  }
+  await router.push(SIGN_IN_PATH)
 }
 </script>
 
