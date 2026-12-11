@@ -153,4 +153,18 @@ describe('POST /api/auth/sign-in', () => {
     expect(statuses.filter((s) => s === 401).length).toBeLessThanOrEqual(10)
     expect(statuses.filter((s) => s === 429).length).toBe(15 - statuses.filter((s) => s === 401).length)
   })
+
+  it('does not count requests that fail with an error towards the lockout', async () => {
+    const { app } = await setup()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    for (let i = 0; i < 10; i++) {
+      vi.mocked(verifyPassword).mockRejectedValueOnce(new Error('hasher failed'))
+      const res = await signIn(app, 'me@example.test', PASSWORD)
+      expect(res.status).toBe(500)
+    }
+
+    const res = await signIn(app, 'me@example.test', PASSWORD)
+
+    expect(res.status).toBe(200)
+  })
 })
