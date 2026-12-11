@@ -5,6 +5,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import SignInView from './SignInView.vue'
 import * as authApi from '../services/api/authApi'
 import { ApiError } from '../services/api/projectsApi'
+import { useAuthStore } from '../stores/useAuthStore'
 
 vi.mock('../services/api/authApi', () => ({ getMe: vi.fn(), signIn: vi.fn(), signOut: vi.fn() }))
 
@@ -90,5 +91,15 @@ describe('SignInView', () => {
 
     await submit(wrapper)
     expect(router.currentRoute.value.fullPath).toBe('/')
+  })
+
+  it('shows a status notice when the last sign-out may not have finished', async () => {
+    const { wrapper } = await mountView()
+    expect(wrapper.find('[role="status"]').exists()).toBe(false)
+
+    vi.mocked(authApi.signOut).mockRejectedValue(new Error('Network down'))
+    await useAuthStore().signOut().catch(() => undefined)
+    await flushPromises()
+    expect(wrapper.get('[role="status"]').text()).not.toBe('')
   })
 })

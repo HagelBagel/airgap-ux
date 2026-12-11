@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { useAuthStore } from './useAuthStore'
 import { useProjectsStore } from './useProjectsStore'
+import { useResearchStore } from './useResearchStore'
 import * as authApi from '../services/api/authApi'
 import * as projectsApi from '../services/api/projectsApi'
 
@@ -105,5 +106,34 @@ describe('useAuthStore', () => {
     expect(auth.isSignedIn).toBe(false)
     expect(projects.projects).toHaveLength(0)
     expect(projects.status).toBe('idle')
+  })
+
+  it('signOutFailed is true after a failed signOut, false after a successful signOut or signIn', async () => {
+    const auth = useAuthStore()
+    expect(auth.signOutFailed).toBe(false)
+
+    vi.mocked(authApi.signOut).mockRejectedValueOnce(new Error('Network down'))
+    await auth.signOut().catch(() => undefined)
+    expect(auth.signOutFailed).toBe(true)
+
+    await auth.signIn('ada@example.com', 'correct horse battery')
+    expect(auth.signOutFailed).toBe(false)
+
+    vi.mocked(authApi.signOut).mockRejectedValueOnce(new Error('Network down'))
+    await auth.signOut().catch(() => undefined)
+    expect(auth.signOutFailed).toBe(true)
+    await auth.signOut()
+    expect(auth.signOutFailed).toBe(false)
+  })
+
+  it('signOut and markSignedOut clear the research store with clearForSignOut', async () => {
+    const auth = useAuthStore()
+    const clear = vi.spyOn(useResearchStore(), 'clearForSignOut')
+
+    await auth.signOut()
+    expect(clear).toHaveBeenCalledTimes(1)
+
+    auth.markSignedOut()
+    expect(clear).toHaveBeenCalledTimes(2)
   })
 })

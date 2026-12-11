@@ -100,4 +100,18 @@ describe('useProjectsStore', () => {
       expect(store.projects).toEqual([onboarding, pilot])
     })
   })
+
+  it('drops a late load reply that arrives after reset()', async () => {
+    let resolve!: (list: (typeof onboarding)[]) => void
+    vi.mocked(projectsApi.listProjects).mockReturnValue(new Promise((r) => (resolve = r)))
+    const store = useProjectsStore()
+    const loading = store.load()
+
+    store.reset()
+    resolve([onboarding])
+    await loading
+
+    expect(store.projects).toEqual([])
+    expect(store.status).toBe('idle')
+  })
 })

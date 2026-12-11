@@ -199,3 +199,38 @@ describe('useResearchStore.currentProject', () => {
     warn.mockRestore()
   })
 })
+
+describe('useResearchStore reset vs sign-out', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    MockWorker.instances = []
+    vi.stubGlobal('Worker', MockWorker)
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('resetProject keeps the open Project for the next analysis', () => {
+    const store = useResearchStore()
+    store.openProject({ id: 'p1', name: 'Onboarding' })
+
+    store.resetProject()
+    store.analyzeSegments(segments, 'ignored')
+
+    expect(store.currentProject).toMatchObject({ id: 'p1', name: 'Onboarding' })
+  })
+
+  it('clearForSignOut forgets the open Project and the analysis', () => {
+    const store = useResearchStore()
+    store.openProject({ id: 'p1', name: 'Onboarding' })
+    store.analyzeSegments(segments, 'ignored')
+
+    store.clearForSignOut()
+    expect(store.currentProject).toBeNull()
+    store.analyzeSegments(segments, 'Interview 1')
+
+    expect(store.currentProject?.id).not.toBe('p1')
+    expect(store.currentProject?.name).toBe('Interview 1')
+  })
+})
