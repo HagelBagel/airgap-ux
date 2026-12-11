@@ -100,4 +100,31 @@ describe('useProjectsStore', () => {
       expect(store.projects).toEqual([onboarding, pilot])
     })
   })
+
+  it('drops a late load reply that arrives after reset()', async () => {
+    let resolve!: (_list: (typeof onboarding)[]) => void
+    vi.mocked(projectsApi.listProjects).mockReturnValue(new Promise((r) => (resolve = r)))
+    const store = useProjectsStore()
+    const loading = store.load()
+
+    store.reset()
+    resolve([onboarding])
+    await loading
+
+    expect(store.projects).toEqual([])
+    expect(store.status).toBe('idle')
+  })
+
+  it('does not append a Project created by the previous user after reset()', async () => {
+    let resolve!: (_project: typeof onboarding) => void
+    vi.mocked(projectsApi.createProject).mockReturnValue(new Promise((r) => (resolve = r)))
+    const store = useProjectsStore()
+    const creating = store.create('Onboarding')
+
+    store.reset()
+    resolve(onboarding)
+    await creating
+
+    expect(store.projects).toEqual([])
+  })
 })

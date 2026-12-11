@@ -840,3 +840,30 @@ CSS correctly code-split: `ResearchDashboard-*.css` (11.5 kB) emitted separately
 
 ### Next steps
 - Slice 4: app sign-in screen, router guard via `/me`, any 401 → sign-in, sign-out button.
+
+## 2026-12-11 - HFP-025 slice 4: app sign-in screen (#48)
+
+### Files changed
+- `src/services/api/apiClient.ts` (new): the shared `request`, `ApiError` and `setUnauthorizedHandler`, moved out of `projectsApi.ts` (which re-exports `ApiError`). A 401 outside `/api/auth/*` calls the handler.
+- `src/services/api/authApi.ts` (new): `signIn`, `signOut`, `getMe` (null on 401).
+- `src/stores/useAuthStore.ts` (new): `ensureChecked()` calls `/me` once and caches it, and retries after a network error; `signIn` makes the next check call `/me` again; `signOut` and `markSignedOut` clear per-user state; `signOutFailed`.
+- `src/router/authGuard.ts` (new): `installAuthGuard(router)`, `SIGN_IN_PATH`. Every route except `/sign-in` waits for the check; signed out → `/sign-in?redirect=<path>`. An API 401 marks the store signed out and goes to sign-in, unless the user is already there.
+- `src/views/SignInView.vue` (new): labelled email/password form, server error in `role="alert"`. Follows `redirect` only for in-app paths (`/…`, not `//`). Shows an error if `/me` still says no after sign-in, and a `role="status"` notice after a failed sign-out.
+- `src/components/AppHeader.vue`: Sign out button, shown when signed in. It goes to sign-in even if the request fails.
+- `src/stores/useProjectsStore.ts`: `reset()`; a generation counter drops `load()` and `create()` replies that arrive after a reset.
+- `src/stores/useResearchStore.ts`: `clearForSignOut()` (`resetProject()` plus forgetting the open Project); `resetProject()` is unchanged for the dashboard's Reset.
+- `src/router/index.ts`: `/sign-in` route, guard installed.
+- Specs: `authApi`, `authGuard`, `SignInView`, `AppHeader`, `useAuthStore` (new); `useProjectsStore`, `useResearchStore`.
+- `docs/shortcuts.md`: blank page when `/me` fails; the status notice may not be announced; the `inFlight` reset is untested.
+
+### Key decisions
+- `?redirect=` names where to return after sign-in. The guard caches the `/me` result per page load.
+- Sign-out always clears local state and goes to sign-in. If the server call failed, the sign-in screen says sign-out may not have finished, because the cookie may still be valid.
+- Built through the agent pipeline: A1, A2, A3, three fix rounds; the third was approved by the owner for one privacy bug.
+  - Round 1: S1 clear stores on sign-out, S2 failed sign-out, S3 lost session after sign-in, S4 `apiClient.ts`, S6 one sign-in path, S7 spec isolation, S8 auth store spec, P1 redirect tests, P2 401 test details.
+  - Round 2: S12 late load after reset, S13 sign-out-failed notice, P4 Reset keeps the open Project, P5 test.
+  - Round 3: late `create()` after reset.
+- Skipped: S5 per-call 401 option, S9 error screen (shortcuts), S10 signed-in user on `/sign-in` (task list), S11 focus after a failed submit, P3 redirect during a pending navigation, S14 store registry, S15 `SIGN_IN_PATH` location, S16 duplicate unstub; the status-notice announcement and the `inFlight` reset test (shortcuts).
+
+### Next steps
+- Slice 5: 401 with no session, remove `DEV_USER_ID`, seed a User with a known password, account-deletion test. `Closes #48`. Rewrite the `/me` tests as noted in `docs/shortcuts.md`.

@@ -193,6 +193,15 @@ export const useResearchStore = defineStore('research', () => {
   }
 
   /**
+   * Like resetProject, but also forgets which Project is open. For sign-out:
+   * the next user must not inherit the previous one's open Project.
+   */
+  function clearForSignOut(): void {
+    resetProject();
+    openProjectRef = null;
+  }
+
+  /**
    * Manually adjust a job card's Importance or Satisfaction score.
    * Recomputes the Opportunity Score and re-evaluates tension in place.
    * This backs the slider controls in the Evidence Drawer (V1 refinement step).
@@ -402,6 +411,7 @@ export const useResearchStore = defineStore('research', () => {
     analyzeSegments,
     openProject,
     resetProject,
+    clearForSignOut,
     updateCardScore,
     mergeCards,
     createManualCard,

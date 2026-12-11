@@ -17,20 +17,26 @@ export const useProjectsStore = defineStore('projects', () => {
   const error = ref<string | null>(null)
 
   let inFlight: Promise<void> | null = null
+  // Bumped by reset(); a load that started before it must not write its answer.
+  let generation = 0
 
   /** Fetches the list. Concurrent calls share one request. */
   function load(): Promise<void> {
     inFlight ??= (async () => {
+      const mine = generation
       status.value = 'loading'
       error.value = null
       try {
-        projects.value = await projectsApi.listProjects()
+        const list = await projectsApi.listProjects()
+        if (mine !== generation) return
+        projects.value = list
         status.value = 'ready'
       } catch (e) {
+        if (mine !== generation) return
         error.value = messageOf(e)
         status.value = 'error'
       } finally {
-        inFlight = null
+        if (mine === generation) inFlight = null
       }
     })()
     return inFlight
@@ -43,8 +49,10 @@ export const useProjectsStore = defineStore('projects', () => {
 
   /** Creates a Project and adds it to the list. Rethrows API errors for the form to show. */
   async function create(name: string): Promise<Project> {
+    const mine = generation
     const project = await projectsApi.createProject(name)
-    projects.value = [...projects.value, project]
+    // A reset() meanwhile means another user's list now; don't add to it.
+    if (mine === generation) projects.value = [...projects.value, project]
     return project
   }
 
@@ -64,6 +72,15 @@ export const useProjectsStore = defineStore('projects', () => {
     projects.value = projects.value.filter((p) => p.id !== id)
   }
 
+  /** Forgets everything; used when the user signs out. */
+  function reset(): void {
+    generation++
+    inFlight = null
+    projects.value = []
+    status.value = 'idle'
+    error.value = null
+  }
+
   function byId(id: string): Project | undefined {
     return projects.value.find((p) => p.id === id)
   }
@@ -77,6 +94,7 @@ export const useProjectsStore = defineStore('projects', () => {
     create,
     remove,
     byId,
+    reset,
   }
 })
 

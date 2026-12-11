@@ -41,7 +41,8 @@
   - [ ] Sign-in follow-ups from the slice 2 review (open findings in PR): make the limiter's `release()` idempotent (`signIn.ts` can call it twice when an error comes after `createSession`, and a same-millisecond attempt on that key could lose its count); reject control characters in the email with 400, so input that makes the DB lookup throw doesn't give unlimited requests the limiter never counts
   - [ ] Delete expired sessions periodically (`DELETE FROM sessions WHERE expires_at < now()`, ADR 0006); no slice owns it yet. Found 2026-12-11 in the slice 2 review
   - [x] Sign-out deletes the session row; `GET /api/auth/me`. `/me` lives outside `/projects/*`, so it needs its own `app.use` for the session middleware (2026-12-11)
-  - [ ] App: sign-in screen, router guard via `/me`, any 401 sends the user to sign-in, sign-out button
+  - [x] App: sign-in screen, router guard via `/me`, any 401 sends the user to sign-in, sign-out button (2026-12-11)
+  - [ ] App: a signed-in user who opens `/sign-in` is sent on to the project list; found 2026-12-11 in the slice 4 review
   - [ ] Part 2: no valid session → 401; remove `DEV_USER_ID` (`config.ts` and its tests, `.env`/`.env.example`, seed)
 - [ ] Restyle `server/src/auth/sessionMiddleware.ts` to the `server/` style (single quotes, no semicolons, no trailing space on the `c.set` line); found 2026-12-11 in HFP-025 review
 - [x] Update notes/project-brief.md to the new scope (HFP-021, #44)
