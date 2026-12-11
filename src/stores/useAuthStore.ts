@@ -1,4 +1,4 @@
-import { computed, ref } from 'vue'
+import { computed, readonly, ref } from 'vue'
 import { defineStore } from 'pinia'
 import * as authApi from '../services/api/authApi'
 import { useProjectsStore } from './useProjectsStore'
@@ -8,6 +8,7 @@ import type { Me } from '../services/api/authApi'
 export const useAuthStore = defineStore('auth', () => {
   const user = ref<Me | null>(null)
   const isSignedIn = computed(() => user.value !== null)
+  const signOutFailed = ref(false)
   let check: Promise<void> | null = null
 
   /** Asks the server who is signed in, once; later calls reuse the answer. */
@@ -28,6 +29,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   async function signIn(email: string, password: string): Promise<void> {
     await authApi.signIn(email, password)
+    signOutFailed.value = false
     check = null
     await ensureChecked()
   }
@@ -35,6 +37,10 @@ export const useAuthStore = defineStore('auth', () => {
   async function signOut(): Promise<void> {
     try {
       await authApi.signOut()
+      signOutFailed.value = false
+    } catch (e) {
+      signOutFailed.value = true
+      throw e
     } finally {
       markSignedOut()
     }
@@ -46,8 +52,8 @@ export const useAuthStore = defineStore('auth', () => {
     check = Promise.resolve()
     // Nothing of the previous user may linger for the next one.
     useProjectsStore().reset()
-    useResearchStore().resetProject()
+    useResearchStore().clearForSignOut()
   }
 
-  return { user, isSignedIn, ensureChecked, signIn, signOut, markSignedOut }
+  return { user, isSignedIn, signOutFailed: readonly(signOutFailed), ensureChecked, signIn, signOut, markSignedOut }
 })

@@ -190,7 +190,15 @@ export const useResearchStore = defineStore('research', () => {
     usedFallback.value    = false;
     processingDetail.value = '';
     processingStartedAt.value = null;
-    openProjectRef      = null;
+  }
+
+  /**
+   * Like resetProject, but also forgets which Project is open. For sign-out:
+   * the next user must not inherit the previous one's open Project.
+   */
+  function clearForSignOut(): void {
+    resetProject();
+    openProjectRef = null;
   }
 
   /**
@@ -403,6 +411,7 @@ export const useResearchStore = defineStore('research', () => {
     analyzeSegments,
     openProject,
     resetProject,
+    clearForSignOut,
     updateCardScore,
     mergeCards,
     createManualCard,

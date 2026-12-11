@@ -17,20 +17,26 @@ export const useProjectsStore = defineStore('projects', () => {
   const error = ref<string | null>(null)
 
   let inFlight: Promise<void> | null = null
+  // Bumped by reset(); a load that started before it must not write its answer.
+  let generation = 0
 
   /** Fetches the list. Concurrent calls share one request. */
   function load(): Promise<void> {
     inFlight ??= (async () => {
+      const mine = generation
       status.value = 'loading'
       error.value = null
       try {
-        projects.value = await projectsApi.listProjects()
+        const list = await projectsApi.listProjects()
+        if (mine !== generation) return
+        projects.value = list
         status.value = 'ready'
       } catch (e) {
+        if (mine !== generation) return
         error.value = messageOf(e)
         status.value = 'error'
       } finally {
-        inFlight = null
+        if (mine === generation) inFlight = null
       }
     })()
     return inFlight
@@ -66,6 +72,8 @@ export const useProjectsStore = defineStore('projects', () => {
 
   /** Forgets everything; used when the user signs out. */
   function reset(): void {
+    generation++
+    inFlight = null
     projects.value = []
     status.value = 'idle'
     error.value = null

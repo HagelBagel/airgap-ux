@@ -42,6 +42,10 @@ async function submit(): Promise<void> {
 <template>
   <main class="sign-in">
     <h1 class="sign-in__title">Sign in</h1>
+    <p v-if="auth.signOutFailed" class="sign-in__notice" role="status">
+      Your last sign-out may not have finished on the server. Sign in and sign out again, and if this is a shared
+      computer, close the browser.
+    </p>
     <form class="sign-in__form" @submit.prevent="submit">
       <div class="sign-in__field">
         <label class="sign-in__label" for="sign-in-email">Email</label>
@@ -107,6 +111,14 @@ async function submit(): Promise<void> {
   background: var(--color-surface);
   color: var(--color-text);
   font: inherit;
+}
+
+.sign-in__notice {
+  margin: 0 0 var(--space-4);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-accent-bg);
+  color: var(--color-text);
 }
 
 .sign-in__error {
