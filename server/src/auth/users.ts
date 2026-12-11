@@ -29,8 +29,15 @@ export async function createUserWithPassword(db: Db, email: string, password: st
   return row.id
 }
 
-export async function findUserById(db: Db, id: string): Promise<{ id: string; email: string } | null> {
-  const { rows } = await db.query<{ id: string; email: string }>('SELECT id, email FROM users WHERE id = $1;', [id])
+const FIND_USER_BY_ID_SQL = `SELECT id, email FROM users WHERE id = $1;`
+
+export interface UserSummary {
+  id: string
+  email: string
+}
+
+export async function findUserById(db: Db, id: string): Promise<UserSummary | null> {
+  const { rows } = await db.query<UserSummary>(FIND_USER_BY_ID_SQL, [id])
   return rows[0] ?? null
 }
 
