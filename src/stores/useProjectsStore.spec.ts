@@ -102,7 +102,7 @@ describe('useProjectsStore', () => {
   })
 
   it('drops a late load reply that arrives after reset()', async () => {
-    let resolve!: (list: (typeof onboarding)[]) => void
+    let resolve!: (_list: (typeof onboarding)[]) => void
     vi.mocked(projectsApi.listProjects).mockReturnValue(new Promise((r) => (resolve = r)))
     const store = useProjectsStore()
     const loading = store.load()
