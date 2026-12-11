@@ -821,3 +821,22 @@ CSS correctly code-split: `ResearchDashboard-*.css` (11.5 kB) emitted separately
 ### Next steps
 - Open findings after two rounds (task list): idempotent `release()`, 400 for control characters in the email.
 - Slice 3: sign-out and `GET /api/auth/me`.
+
+## 2026-12-11 - HFP-025 slice 3: sign-out and `GET /api/auth/me` (#48)
+
+### Files changed
+- `server/src/auth/signOut.ts` (new): `POST /api/auth/sign-out` deletes the session row for the `__Host-session` cookie and clears the cookie (`Path=/`, `Secure`, `Max-Age=0`). Answers 200 `{ ok: true }` with or without a valid cookie. The app-wide Origin check covers it.
+- `server/src/auth/me.ts` (new): `GET /api/auth/me` returns `{ id, email }` for the session's User; 401 `Not signed in.` when the User row is missing.
+- `server/src/auth/sessions.ts`: exported `deleteSession(db, token)`.
+- `server/src/auth/users.ts`: `findUserById` (named SQL constant), `UserSummary` type.
+- `server/src/app.ts`: mounts sign-out under `/auth`; `app.use('/auth/me', sessionMiddleware)` outside `/projects/*`.
+- Specs: `signOut.spec.ts`, `me.spec.ts` (new).
+- `docs/shortcuts.md`: `/me` answers "signed in" via the dev-User fallback until slice 5.
+
+### Key decisions
+- Sign-out always succeeds and always clears the cookie, even with no or an unknown cookie.
+- With no session, `/me` still falls back to the dev User (200). The 401 comes in slice 5.
+- Built through the agent pipeline: A1, A2, A3, one fix round (S2 named SQL, S3 `UserSummary`, S4 split into `signOut.ts`/`me.ts`, S6 401 instead of 404, P1 cookie attribute assertions). Skipped: S1 (logged in shortcuts), S5 single `authRoutes`, P2 missing-Origin test (covered in `projects.spec.ts`); after the fix round S7 unused `me` in the spec setup, S8 duplicated spec setup, P3 (logged in shortcuts), P4 the cookie assertions document rather than guard (Hono enforces `__Host-` rules).
+
+### Next steps
+- Slice 4: app sign-in screen, router guard via `/me`, any 401 → sign-in, sign-out button.
