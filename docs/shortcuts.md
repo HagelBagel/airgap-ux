@@ -52,6 +52,11 @@ Over time, the Resolved section becomes a record of what you learned, entry by e
 
 Known simplifications, taken on purpose. Fixed in the refactor pass of the block that resolves them.
 
+## Security (30 Nov – 20 Dec)
+- **Origin check compares against the URL the API sees.** `server/src/http/originCheck.ts` uses `new URL(c.req.url).origin`. Behind a reverse proxy that terminates TLS, the API sees `http://` while browsers send `https://`, so every write would get 403. Compare against a configured public origin? Decide with the host (HFP-024). (HFP-025, 11 Dec)
+- **Sign-in rate limit keys on the TCP peer address.** Behind a proxy every request has the proxy's IP, so 10 failures from anyone would lock everyone out of sign-in. Trust `X-Forwarded-For` from the proxy only? Decide with the host (HFP-024). (HFP-025, 11 Dec)
+- **No password rehash on sign-in.** ADR 0006 says old hashes are upgraded on the next successful sign-in; `argon2.needsRehash` is never called. Harmless while every hash uses the current parameters; needed the first time they're raised. (HFP-025, 11 Dec)
+
 ## Accessibility (by 17 Jan)
 - **"Card created" announcement is cleared and set again within one task.** `ResearchWorkbench.vue` clears the live region and refills it on `nextTick`. Some screen reader and browser pairs may merge that and stay silent on the second card. Check with NVDA; if it's silent, use a short `setTimeout` or alternate the message. (HFP-022, 10 Dec)
 

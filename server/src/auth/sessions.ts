@@ -14,7 +14,7 @@ const TOKEN_BYTES = 32
 // extends a session but never past the 30-day absolute cap (ADR 0006).
 const CREATE_SESSION_SQL = `INSERT INTO sessions (token_hash, user_id, expires_at)
 VALUES ($1, $2, now() + interval '7 days')
-RETURNING expires_at;`
+RETURNING expires_at, created_at + interval '30 days' AS absolute_expires_at;`
 
 // The database does the time arithmetic, so every decision uses Postgres's
 // clock, the same one that wrote created_at and last_seen_at.
@@ -35,6 +35,8 @@ export interface NewSession {
   /** Goes in the cookie; never stored on the server. */
   token: string
   expiresAt: Date
+  /** created_at + 30 days: the latest the session can ever last. */
+  absoluteExpiresAt: Date
 }
 
 function hashToken(token: string): Buffer {
@@ -43,12 +45,15 @@ function hashToken(token: string): Buffer {
 
 export async function createSession(db: Db, userId: string): Promise<NewSession> {
   const token = randomBytes(TOKEN_BYTES).toString('base64url')
-  const result = await db.query<{ expires_at: Date }>(CREATE_SESSION_SQL, [hashToken(token), userId])
+  const result = await db.query<{ expires_at: Date; absolute_expires_at: Date }>(
+    CREATE_SESSION_SQL,
+    [hashToken(token), userId],
+  )
   const row = result.rows[0]
   if (!row) {
     throw new Error('CREATE_SESSION_SQL returned no row; does it end with RETURNING?')
   }
-  return { token, expiresAt: row.expires_at }
+  return { token, expiresAt: row.expires_at, absoluteExpiresAt: row.absolute_expires_at }
 }
 
 /**

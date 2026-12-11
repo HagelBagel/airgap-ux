@@ -795,3 +795,29 @@ CSS correctly code-split: `ResearchDashboard-*.css` (11.5 kB) emitted separately
 
 ### Next steps
 - Slice 2: sign-in route (see `notes/task-list.md`).
+
+## 2026-12-11 - HFP-025 slice 2: sign-in route (#48)
+
+### Files changed
+- `server/src/auth/passwords.ts` (new): argon2id via the `argon2` package (m=19456, t=2, p=1, PHC string); `passwordLengthOk` / `passwordTooLong` (12–128 code points); a dummy hash, computed when the routes are created.
+- `server/src/auth/users.ts` (new): `createUserWithPassword(db, email, password)` inserts the User and the credential in one statement; email trimmed and lowercased.
+- `server/src/auth/signIn.ts` (new): `POST /api/auth/sign-in`. 8 KB body limit (413); same 401 body for a wrong password and an unknown email (dummy hash for an unknown email; over-cap passwords never reach the hasher); sets `__Host-session` (HttpOnly, Secure, SameSite=Strict, Path=/, Expires = the 30-day absolute limit).
+- `server/src/auth/rateLimiter.ts` (new): in memory, per `createApp`; per email and per TCP peer IP; `tryAttempt` counts before hashing so concurrent bursts can't exceed 10, `release` takes a success or an error back; prune at most once a minute.
+- `server/src/http/originCheck.ts` (new): every state-changing `/api` request must carry a matching `Origin` (403 otherwise).
+- `server/src/auth/sessions.ts`: `createSession` also returns `absoluteExpiresAt`.
+- `server/src/app.ts`: Origin check app-wide, sign-in routes under `/auth`.
+- `server/scripts/create-user.ts` (new), `npm run user:create -- <email>`: prompts for the password without echo (or reads it from stdin), prints only the new user id.
+- Specs: `passwords`, `users`, `signIn`, `rateLimiter` (new); `projects.spec.ts` sends `Origin`.
+- `docs/adr/0006-...`: amended. The Origin check is our own middleware, because Hono's `csrf` only checks form content types.
+- `docs/shortcuts.md`, `server/README.md`, `notes/task-list.md`.
+
+### Key decisions
+- `argon2` package (owner); installed from its bundled Windows prebuild.
+- Cookie Expires is the 30-day absolute limit; the server enforces the 7-day idle window. With 7 days in the cookie, the browser would have dropped active sessions, because the cookie is never re-sent.
+- A missing `Origin` is rejected on every state-changing request, as ADR 0006 says; browsers send it on same-origin POST and DELETE.
+- Errors during sign-in don't count towards a lockout; wrong passwords do.
+- Built through the agent pipeline: A1, A2, A3, two fix rounds (P1–P3, S1–S3, S5, S6, S8–S11; then S12–S14). Skipped and logged in `docs/shortcuts.md`: Origin check and rate-limit IP behind a proxy (HFP-024), password rehash on sign-in.
+
+### Next steps
+- Open findings after two rounds (task list): idempotent `release()`, 400 for control characters in the email.
+- Slice 3: sign-out and `GET /api/auth/me`.

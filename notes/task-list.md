@@ -37,7 +37,9 @@
 - [ ] Sign-in (HFP-025, #48; ADR 0006). Agreed 2026-12-02: done in two parts, so the app keeps working while sign-in is built
   - [x] Part 1: session middleware reads `__Host-session`; no cookie or an invalid token → dev User (temporary) (2026-12-03)
   - [x] Wire the middleware into the routes (Option B: routes read `c.get('userId')`, `currentUserId` leaves `ProjectRoutesDeps`) (2026-12-11)
-  - [ ] Sign-in route `/api/auth/sign-in` sets the cookie (ADR 0006); argon2id via the `argon2` package (owner, 2026-12-11); `npm run user:create`; dummy-hash timing, in-memory rate limit and the `csrf` Origin check from ADR 0006 go here
+  - [x] Sign-in route `/api/auth/sign-in` sets the cookie (ADR 0006); argon2id via the `argon2` package (owner, 2026-12-11); `npm run user:create`; dummy-hash timing, in-memory rate limit and the `csrf` Origin check from ADR 0006 go here (2026-12-11)
+  - [ ] Sign-in follow-ups from the slice 2 review (open findings in PR): make the limiter's `release()` idempotent (`signIn.ts` can call it twice when an error comes after `createSession`, and a same-millisecond attempt on that key could lose its count); reject control characters in the email with 400, so input that makes the DB lookup throw doesn't give unlimited requests the limiter never counts
+  - [ ] Delete expired sessions periodically (`DELETE FROM sessions WHERE expires_at < now()`, ADR 0006); no slice owns it yet. Found 2026-12-11 in the slice 2 review
   - [ ] Sign-out deletes the session row; `GET /api/auth/me`. `/me` lives outside `/projects/*`, so it needs its own `app.use` for the session middleware
   - [ ] App: sign-in screen, router guard via `/me`, any 401 sends the user to sign-in, sign-out button
   - [ ] Part 2: no valid session → 401; remove `DEV_USER_ID` (`config.ts` and its tests, `.env`/`.env.example`, seed)
