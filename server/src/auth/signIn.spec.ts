@@ -1,8 +1,15 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createApp } from '../app.ts'
 import { validateSession } from './sessions.ts'
+import { verifyPassword } from './passwords.ts'
 import { createUserWithPassword } from './users.ts'
 import { insertUser, useTestTransaction } from '../test/testDb.ts'
+
+// Real hashing, but spied on so a test can see whether the hasher was reached.
+vi.mock('./passwords.ts', async (importActual) => {
+  const actual = await importActual<typeof import('./passwords.ts')>()
+  return { ...actual, verifyPassword: vi.fn(actual.verifyPassword) }
+})
 
 const { db } = useTestTransaction()
 
@@ -86,5 +93,64 @@ describe('POST /api/auth/sign-in', () => {
 
     expect(res.status).toBe(403)
     expect(res.headers.get('set-cookie')).toBeNull()
+  })
+
+  it('sets the cookie to expire at the 30-day absolute limit, not 7 days', async () => {
+    const { app, me } = await setup()
+
+    const res = await signIn(app, 'me@example.test', PASSWORD)
+
+    const expires = /Expires=([^;]+)/i.exec(res.headers.get('set-cookie') ?? '')?.[1]
+    const { rows } = await db().query<{ created_at: Date }>(
+      'SELECT created_at FROM sessions WHERE user_id = $1',
+      [me],
+    )
+    const expected = rows[0]!.created_at.getTime() + 30 * 24 * 60 * 60 * 1000
+    expect(Math.abs(new Date(expires ?? '').getTime() - expected)).toBeLessThan(60_000)
+  })
+
+  it('answers a password over 128 characters like a wrong one, without hashing it', async () => {
+    const { app } = await setup()
+    const wrong = await signIn(app, 'me@example.test', 'not the password!')
+    vi.mocked(verifyPassword).mockClear()
+
+    const res = await signIn(app, 'me@example.test', 'x'.repeat(129))
+
+    expect(res.status).toBe(401)
+    expect(await res.text()).toBe(await wrong.text())
+    expect(verifyPassword).not.toHaveBeenCalled()
+  })
+
+  it('returns 400 when the email or the password is missing', async () => {
+    const { app } = await setup()
+    const post = (body: unknown) =>
+      app.request('/api/auth/sign-in', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: 'http://localhost' },
+        body: JSON.stringify(body),
+      })
+
+    expect((await post({ password: PASSWORD })).status).toBe(400)
+    expect((await post({ email: 'me@example.test' })).status).toBe(400)
+  })
+
+  it('returns 413 for a body of 64 KB', async () => {
+    const { app } = await setup()
+
+    const res = await signIn(app, 'me@example.test', 'x'.repeat(64 * 1024))
+
+    expect(res.status).toBe(413)
+  })
+
+  it('lets at most 10 of 15 concurrent wrong-password attempts answer 401', async () => {
+    const { app } = await setup()
+
+    const results = await Promise.all(
+      Array.from({ length: 15 }, () => signIn(app, 'me@example.test', 'not the password!')),
+    )
+
+    const statuses = results.map((r) => r.status)
+    expect(statuses.filter((s) => s === 401).length).toBeLessThanOrEqual(10)
+    expect(statuses.filter((s) => s === 429).length).toBe(15 - statuses.filter((s) => s === 401).length)
   })
 })

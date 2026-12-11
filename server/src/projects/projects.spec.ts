@@ -14,10 +14,13 @@ async function setup() {
   return { app, me, other }
 }
 
+// A browser always sends Origin on state-changing requests; the API requires it.
+const SAME_ORIGIN = { Origin: 'http://localhost' }
+
 function postJson(body: unknown) {
   return {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { ...SAME_ORIGIN, 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   }
 }
@@ -100,7 +103,7 @@ describe('POST /api/projects', () => {
     const { app } = await setup()
     const res = await app.request('/api/projects', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { ...SAME_ORIGIN, 'Content-Type': 'application/json' },
       body: 'not json',
     })
     expect(res.status).toBe(400)
@@ -149,7 +152,7 @@ describe('DELETE /api/projects/:id', () => {
       [projectId, segmentId],
     )
 
-    const res = await app.request(`/api/projects/${projectId}`, { method: 'DELETE' })
+    const res = await app.request(`/api/projects/${projectId}`, { method: 'DELETE', headers: SAME_ORIGIN })
 
     expect(res.status).toBe(204)
     const counts = await db().query(
@@ -167,7 +170,7 @@ describe('DELETE /api/projects/:id', () => {
     const { app, other } = await setup()
     const theirs = await insertProject(db(), other, "Someone else's study")
 
-    const res = await app.request(`/api/projects/${theirs}`, { method: 'DELETE' })
+    const res = await app.request(`/api/projects/${theirs}`, { method: 'DELETE', headers: SAME_ORIGIN })
 
     expect(res.status).toBe(404)
     const { rowCount } = await db().query('SELECT 1 FROM projects WHERE id = $1', [theirs])
@@ -181,7 +184,7 @@ describe('DELETE /api/projects/:id', () => {
 
     const res = await app.request(`/api/projects/${theirs}`, {
       method: 'DELETE',
-      headers: { Cookie: sessionCookieHeader(token) },
+      headers: { ...SAME_ORIGIN, Cookie: sessionCookieHeader(token) },
     })
 
     expect(res.status).toBe(204)
@@ -196,7 +199,7 @@ describe('DELETE /api/projects/:id', () => {
 
     const res = await app.request(`/api/projects/${devs}`, {
       method: 'DELETE',
-      headers: { Cookie: sessionCookieHeader(token) },
+      headers: { ...SAME_ORIGIN, Cookie: sessionCookieHeader(token) },
     })
 
     expect(res.status).toBe(404)
@@ -206,13 +209,25 @@ describe('DELETE /api/projects/:id', () => {
 
   it('returns 404 for an unknown id', async () => {
     const { app } = await setup()
-    const res = await app.request('/api/projects/9b2f6a8e-1111-4000-8000-000000000000', { method: 'DELETE' })
+    const res = await app.request('/api/projects/9b2f6a8e-1111-4000-8000-000000000000', { method: 'DELETE', headers: SAME_ORIGIN })
     expect(res.status).toBe(404)
   })
 
   it('returns 400 for an id that is not a UUID', async () => {
     const { app } = await setup()
-    const res = await app.request('/api/projects/not-a-uuid', { method: 'DELETE' })
+    const res = await app.request('/api/projects/not-a-uuid', { method: 'DELETE', headers: SAME_ORIGIN })
     expect(res.status).toBe(400)
+  })
+})
+
+describe('Origin header', () => {
+  it('returns 403 for a POST to /api/projects without an Origin header', async () => {
+    const { app } = await setup()
+    const res = await app.request('/api/projects', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'No origin' }),
+    })
+    expect(res.status).toBe(403)
   })
 })
