@@ -173,6 +173,36 @@ describe('DELETE /api/projects/:id', () => {
     expect(rowCount).toBe(1)
   })
 
+  it("deletes the session User's own Project when a valid session cookie is sent", async () => {
+    const { app, other } = await setup()
+    const theirs = await insertProject(db(), other, 'Session user study')
+    const { token } = await createSession(db(), other)
+
+    const res = await app.request(`/api/projects/${theirs}`, {
+      method: 'DELETE',
+      headers: { Cookie: `__Host-session=${token}` },
+    })
+
+    expect(res.status).toBe(204)
+    const { rowCount } = await db().query('SELECT 1 FROM projects WHERE id = $1', [theirs])
+    expect(rowCount).toBe(0)
+  })
+
+  it("returns 404 when the session User deletes the dev User's Project, and leaves it in place", async () => {
+    const { app, me, other } = await setup()
+    const devs = await insertProject(db(), me, 'Dev user study')
+    const { token } = await createSession(db(), other)
+
+    const res = await app.request(`/api/projects/${devs}`, {
+      method: 'DELETE',
+      headers: { Cookie: `__Host-session=${token}` },
+    })
+
+    expect(res.status).toBe(404)
+    const { rowCount } = await db().query('SELECT 1 FROM projects WHERE id = $1', [devs])
+    expect(rowCount).toBe(1)
+  })
+
   it('returns 404 for an unknown id', async () => {
     const { app } = await setup()
     const res = await app.request('/api/projects/9b2f6a8e-1111-4000-8000-000000000000', { method: 'DELETE' })
