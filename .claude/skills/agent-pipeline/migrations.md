@@ -1,6 +1,6 @@
 # Writing a migration (ready-for-agent issues)
 
-ADR 0004 allows an agent to write migrations for issues labelled `ready-for-agent`. The owner reviews them in the PR before merging.
+ADR 0004 (amended 2026-12-11) has agents write migrations by default. The owner reviews each one in the PR before merging.
 
 ## Rules
 
