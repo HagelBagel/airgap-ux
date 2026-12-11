@@ -45,7 +45,7 @@ The password hash lives in its own table, not on `users`, so a passkey table can
 ### Request handling
 
 - A middleware reads the cookie, hashes the token, looks up an unexpired session and sets the current User. `/api/projects/*` and every later route return **401** without one; `/api/auth/sign-in` is the only open route.
-- State-changing requests must carry an `Origin` header that matches our origin (Hono's built-in `csrf` middleware). `SameSite=Strict` already blocks cross-site requests in current browsers; the `Origin` check also covers older ones.
+- State-changing requests must carry an `Origin` header that matches our origin (our own small middleware, `server/src/http/originCheck.ts`, because Hono's built-in `csrf` only checks form content types). A state-changing request with no `Origin` header is rejected too. *Amended 2026-12-11.* `SameSite=Strict` already blocks cross-site requests in current browsers; the `Origin` check also covers older ones.
 - Sign-in failures always return the same message ("Email or password is incorrect"). When no User matches the email, the server still hashes the password against a dummy hash, so the response time does not reveal which emails have accounts.
 - Sign-in attempts are rate-limited per email and per IP address, in memory: 10 failures in 15 minutes locks that email or IP out for 15 minutes. This only works while the API runs as a single process, and it resets on restart.
 - `DEV_USER_ID` is removed. The development seed creates a User with a known password, and API tests create sessions directly in the database.

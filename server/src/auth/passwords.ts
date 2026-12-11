@@ -14,9 +14,17 @@ const OPTIONS = {
 } as const
 
 /** Length in characters (code points), as NIST SP 800-63B counts it. */
+function passwordLength(password: string): number {
+  return [...password].length
+}
+
+/** Over the cap: never give such a password to the hasher. */
+export function passwordTooLong(password: string): boolean {
+  return passwordLength(password) > MAX_PASSWORD_LENGTH
+}
+
 export function passwordLengthOk(password: string): boolean {
-  const length = [...password].length
-  return length >= MIN_PASSWORD_LENGTH && length <= MAX_PASSWORD_LENGTH
+  return passwordLength(password) >= MIN_PASSWORD_LENGTH && !passwordTooLong(password)
 }
 
 export function hashPassword(password: string): Promise<string> {

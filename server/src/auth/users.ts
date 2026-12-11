@@ -22,7 +22,11 @@ export async function createUserWithPassword(db: Db, email: string, password: st
   }
   const hash = await hashPassword(password)
   const { rows } = await db.query<{ id: string }>(CREATE_USER_SQL, [normaliseEmail(email), hash])
-  return rows[0]!.id
+  const row = rows[0]
+  if (!row) {
+    throw new Error('CREATE_USER_SQL returned no row.')
+  }
+  return row.id
 }
 
 const FIND_CREDENTIAL_SQL = `SELECT u.id AS user_id, c.password_hash
