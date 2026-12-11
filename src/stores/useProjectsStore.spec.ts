@@ -114,4 +114,17 @@ describe('useProjectsStore', () => {
     expect(store.projects).toEqual([])
     expect(store.status).toBe('idle')
   })
+
+  it('does not append a Project created by the previous user after reset()', async () => {
+    let resolve!: (project: typeof onboarding) => void
+    vi.mocked(projectsApi.createProject).mockReturnValue(new Promise((r) => (resolve = r)))
+    const store = useProjectsStore()
+    const creating = store.create('Onboarding')
+
+    store.reset()
+    resolve(onboarding)
+    await creating
+
+    expect(store.projects).toEqual([])
+  })
 })
