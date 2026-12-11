@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { createSession } from "./sessions.ts";
 import { sessionMiddleware, type Env } from "./sessionMiddleware.ts";
 import { insertUser, useTestTransaction } from "../test/testDb.ts";
+import { sessionCookieHeader } from "../test/sessionCookie.ts";
 
 const { db } = useTestTransaction();
 
@@ -18,7 +19,7 @@ async function setup() {
 }
 
 function withSessionCookie(token: string) {
-  return { headers: { Cookie: `__Host-session=${token}` } };
+  return { headers: { Cookie: sessionCookieHeader(token) } };
 }
 
 // Part 1 behaviour: anything that isn't a valid session falls back to the dev

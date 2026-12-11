@@ -3,6 +3,7 @@ import { createApp } from '../app.ts'
 import { createSession } from '../auth/sessions.ts'
 import type { ProjectDto } from './dto.ts'
 import { insertProject, insertUser, useTestTransaction } from '../test/testDb.ts'
+import { sessionCookieHeader } from '../test/sessionCookie.ts'
 
 const { db } = useTestTransaction()
 
@@ -41,7 +42,7 @@ describe('GET /api/projects', () => {
     const theirs = await insertProject(db(), other, 'Session user study')
     const { token } = await createSession(db(), other)
 
-    const res = await app.request('/api/projects', { headers: { Cookie: `__Host-session=${token}` } })
+    const res = await app.request('/api/projects', { headers: { Cookie: sessionCookieHeader(token) } })
 
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual([{ id: theirs, name: 'Session user study', createdAt: expect.any(String) }])
@@ -74,7 +75,7 @@ describe('POST /api/projects', () => {
 
     const res = await app.request('/api/projects', {
       ...init,
-      headers: { ...init.headers, Cookie: `__Host-session=${token}` },
+      headers: { ...init.headers, Cookie: sessionCookieHeader(token) },
     })
 
     expect(res.status).toBe(201)
@@ -180,7 +181,7 @@ describe('DELETE /api/projects/:id', () => {
 
     const res = await app.request(`/api/projects/${theirs}`, {
       method: 'DELETE',
-      headers: { Cookie: `__Host-session=${token}` },
+      headers: { Cookie: sessionCookieHeader(token) },
     })
 
     expect(res.status).toBe(204)
@@ -195,7 +196,7 @@ describe('DELETE /api/projects/:id', () => {
 
     const res = await app.request(`/api/projects/${devs}`, {
       method: 'DELETE',
-      headers: { Cookie: `__Host-session=${token}` },
+      headers: { Cookie: sessionCookieHeader(token) },
     })
 
     expect(res.status).toBe(404)

@@ -4,6 +4,9 @@
 import { createHash, randomBytes } from 'node:crypto'
 import type { Db } from '../db/pool.ts'
 
+// Name of the session cookie (the __Host- prefix makes browsers require Secure, Path=/ and no Domain).
+export const SESSION_COOKIE = '__Host-session'
+
 const TOKEN_BYTES = 32
 
 // A new session expires after the 7-day idle window. The hourly last_seen_at

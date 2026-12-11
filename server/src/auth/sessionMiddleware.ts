@@ -1,7 +1,7 @@
 import { createMiddleware } from "hono/factory";
 import { getCookie } from "hono/cookie";
 import type { Db } from "../db/pool.ts";
-import { validateSession } from "./sessions.ts";
+import { SESSION_COOKIE, validateSession } from "./sessions.ts";
 
 export type Env = { Variables: { userId: string } };
 
@@ -14,7 +14,7 @@ interface SessionMiddlewareDeps {
  */
 export function sessionMiddleware({ db, devUserId }: SessionMiddlewareDeps) {
   return createMiddleware<Env>(async (c, next) => {
-    const cookie = getCookie(c, "__Host-session");
+    const cookie = getCookie(c, SESSION_COOKIE);
     const session = cookie ? await validateSession(db, cookie) : null;
     c.set("userId", session?.userId ?? devUserId); 
     await next();
