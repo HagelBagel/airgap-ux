@@ -33,4 +33,28 @@ describe('AppHeader sign-out', () => {
     expect(authApi.signOut).toHaveBeenCalledTimes(1)
     expect(router.currentRoute.value.path).toBe('/sign-in')
   })
+
+  it('still lands on /sign-in when the sign-out request fails', async () => {
+    vi.mocked(authApi.signOut).mockRejectedValue(new Error('Network down'))
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/', component: { template: '<div />' } },
+        { path: '/sign-in', component: { template: '<div />' } },
+      ],
+    })
+    await router.push('/')
+    await useAuthStore().ensureChecked()
+    const wrapper = mount(AppHeader, { global: { plugins: [router] } })
+    const unhandled = vi.fn()
+    process.on('unhandledRejection', unhandled)
+
+    await wrapper.get('button.app-header__sign-out').trigger('click')
+    await flushPromises()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    process.off('unhandledRejection', unhandled)
+    expect(router.currentRoute.value.path).toBe('/sign-in')
+    expect(useAuthStore().isSignedIn).toBe(false)
+    expect(unhandled).not.toHaveBeenCalled()
+  })
 })

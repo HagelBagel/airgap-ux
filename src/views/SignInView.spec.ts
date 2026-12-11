@@ -73,4 +73,22 @@ describe('SignInView', () => {
     expect(wrapper.get('[role="alert"]').text()).toBe('Email or password is incorrect')
     expect(router.currentRoute.value.path).toBe('/sign-in')
   })
+
+  it('stays on the screen with an alert when sign-in succeeds but /me says not signed in', async () => {
+    vi.mocked(authApi.signIn).mockResolvedValue(undefined)
+    vi.mocked(authApi.getMe).mockResolvedValue(null)
+    const { wrapper, router } = await mountView()
+
+    await submit(wrapper)
+    expect(router.currentRoute.value.path).toBe('/sign-in')
+    expect(wrapper.get('[role="alert"]').text()).not.toBe('')
+  })
+
+  it.each(['//evil.com', 'https://evil.com'])('ignores the external redirect %s and goes to /', async (target) => {
+    vi.mocked(authApi.signIn).mockResolvedValue(undefined)
+    const { wrapper, router } = await mountView(`/sign-in?redirect=${encodeURIComponent(target)}`)
+
+    await submit(wrapper)
+    expect(router.currentRoute.value.fullPath).toBe('/')
+  })
 })
