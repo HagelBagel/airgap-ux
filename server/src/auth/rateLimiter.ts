@@ -19,7 +19,6 @@ export interface Attempt {
 
 export interface RateLimiter {
   isLocked(key: string): boolean
-  recordFailure(key: string): void
   /**
    * Counts an attempt on every key right now, before the slow password check,
    * so a burst of concurrent requests can't get more than 10 tries. Returns
@@ -71,10 +70,6 @@ export function createRateLimiter(now: () => number = Date.now): RateLimiter {
 
   return {
     isLocked,
-    recordFailure(key) {
-      prune()
-      add(key)
-    },
     tryAttempt(keys) {
       prune()
       if (keys.some(isLocked)) return null
