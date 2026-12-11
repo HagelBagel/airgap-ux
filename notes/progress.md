@@ -770,6 +770,13 @@ CSS correctly code-split: `ResearchDashboard-*.css` (11.5 kB) emitted separately
 - Look at the new colours in the browser.
 - The follow-ups in `notes/task-list.md` (spacing tokens, reuse of the new tokens).
 
+## 2026-12-11: role change, Claude codes by default
+
+- From today Claude writes all code, tests and migrations by default; the owner reviews and merges. He codes a task himself only when he says so.
+- Files: `CLAUDE.md` (Workflow conventions, ADR 0004 line, agent pipeline), `docs/agents/triage-labels.md`, `docs/adr/0004-data-model.md` (amendment), `.claude/skills/agent-pipeline/migrations.md`, issue drafts HFP-008/010/011/012/025.
+- GitHub: #31, #33, #34, #35, #48 relabelled `ready-for-human` → `ready-for-agent`. #47 (HFP-024, EU host) stays `ready-for-human`: a decision with accounts and a DPA, not code. #39 (HFP-016) stays `needs-triage`.
+- Next: HFP-025 wiring (#48) continues from the owner's work in `git stash@{0}`, not from scratch.
+
 ## 2026-12-11 - HFP-025 slice 1: project routes read the User from the session (#48)
 
 ### Files changed
