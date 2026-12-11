@@ -49,8 +49,10 @@ export const useProjectsStore = defineStore('projects', () => {
 
   /** Creates a Project and adds it to the list. Rethrows API errors for the form to show. */
   async function create(name: string): Promise<Project> {
+    const mine = generation
     const project = await projectsApi.createProject(name)
-    projects.value = [...projects.value, project]
+    // A reset() meanwhile means another user's list now; don't add to it.
+    if (mine === generation) projects.value = [...projects.value, project]
     return project
   }
 
