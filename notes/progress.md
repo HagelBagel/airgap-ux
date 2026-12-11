@@ -776,3 +776,22 @@ CSS correctly code-split: `ResearchDashboard-*.css` (11.5 kB) emitted separately
 - Files: `CLAUDE.md` (Workflow conventions, ADR 0004 line, agent pipeline), `docs/agents/triage-labels.md`, `docs/adr/0004-data-model.md` (amendment), `.claude/skills/agent-pipeline/migrations.md`, issue drafts HFP-008/010/011/012/025.
 - GitHub: #31, #33, #34, #35, #48 relabelled `ready-for-human` → `ready-for-agent`. #47 (HFP-024, EU host) stays `ready-for-human`: a decision with accounts and a DPA, not code. #39 (HFP-016) stays `needs-triage`.
 - Next: HFP-025 wiring (#48) continues from the owner's work in `git stash@{0}`, not from scratch.
+
+## 2026-12-11 - HFP-025 slice 1: project routes read the User from the session (#48)
+
+### Files changed
+- `server/src/app.ts`: `sessionMiddleware({ db, devUserId })` mounted on `/projects/*` before the project routes; `currentUserId` removed.
+- `server/src/projects/routes.ts`: `Hono<Env>`; GET, POST and DELETE read `c.get('userId')`; `currentUserId` left `ProjectRoutesDeps`.
+- `server/src/auth/sessions.ts`: exports `SESSION_COOKIE = '__Host-session'`, used by `sessionMiddleware.ts`.
+- `server/src/test/sessionCookie.ts` (new): `sessionCookieHeader(token)` for the specs.
+- `server/src/projects/projects.spec.ts`: GET, POST and DELETE (own Project; another User's Project → 404) with a session cookie; `sessionMiddleware.spec.ts` uses the helper.
+
+### Key decisions
+- The wiring is the owner's code from the 2026-12-07 mentoring session (stash), committed unchanged apart from trailing spaces. #48 is now `ready-for-agent`; the rest is done in four more slices (task list).
+- No cookie or an invalid token still falls back to the dev User; 401 comes in the last slice, after the app has a sign-in screen.
+- Mutation check: with `app.use` below `app.route` the session tests fail.
+- argon2id package for slice 2: `argon2` (owner).
+- Built through the agent pipeline: A1, implementation from the stash, A3, one fix round (S1 cookie constant, P1 DELETE tests). Skipped: `Env` name, `AppDeps.devUserId` pass-through (goes in part 2), import order, route-level fallback test (part 2 replaces it).
+
+### Next steps
+- Slice 2: sign-in route (see `notes/task-list.md`).

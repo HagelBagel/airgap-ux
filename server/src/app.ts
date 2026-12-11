@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import type { Db } from './db/pool.ts'
 import { projectRoutes } from './projects/routes.ts'
+import { sessionMiddleware } from './auth/sessionMiddleware.ts'
 
 export interface AppDeps {
   db: Db
@@ -13,9 +14,9 @@ export interface AppDeps {
  */
 export function createApp({ db, devUserId }: AppDeps): Hono {
   const app = new Hono().basePath('/api')
-  const currentUserId = () => devUserId
 
-  app.route('/projects', projectRoutes({ db, currentUserId }))
+  app.use('/projects/*', sessionMiddleware({ db, devUserId }))
+  app.route('/projects', projectRoutes({ db }))
 
   app.onError((error, c) => {
     // Log the details on the server; never send SQL errors to the client.
