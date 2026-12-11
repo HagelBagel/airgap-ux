@@ -36,9 +36,12 @@
 - [ ] When writes for transcripts, segments, excerpts, ratings and links are added: the API passes the Project's `project_id` on every insert (after checking the user owns that Project)
 - [ ] Sign-in (HFP-025, #48; ADR 0006). Agreed 2026-12-02: done in two parts, so the app keeps working while sign-in is built
   - [x] Part 1: session middleware reads `__Host-session`; no cookie or an invalid token → dev User (temporary) (2026-12-03)
-  - [ ] Wire the middleware into the routes (Option B: routes read `c.get('userId')`, `currentUserId` leaves `ProjectRoutesDeps`)
-  - [ ] Sign-in route `/api/auth/sign-in` sets the cookie (ADR 0006)
+  - [x] Wire the middleware into the routes (Option B: routes read `c.get('userId')`, `currentUserId` leaves `ProjectRoutesDeps`) (2026-12-11)
+  - [ ] Sign-in route `/api/auth/sign-in` sets the cookie (ADR 0006); argon2id via the `argon2` package (owner, 2026-12-11); `npm run user:create`; dummy-hash timing, in-memory rate limit and the `csrf` Origin check from ADR 0006 go here
+  - [ ] Sign-out deletes the session row; `GET /api/auth/me`. `/me` lives outside `/projects/*`, so it needs its own `app.use` for the session middleware
+  - [ ] App: sign-in screen, router guard via `/me`, any 401 sends the user to sign-in, sign-out button
   - [ ] Part 2: no valid session → 401; remove `DEV_USER_ID` (`config.ts` and its tests, `.env`/`.env.example`, seed)
+- [ ] Restyle `server/src/auth/sessionMiddleware.ts` to the `server/` style (single quotes, no semicolons, no trailing space on the `c.set` line); found 2026-12-11 in HFP-025 review
 - [x] Update notes/project-brief.md to the new scope (HFP-021, #44)
 - [ ] Support transcript formats beyond plain text (ADR 0001: "other formats later"; HFP-021 brief)
 - [ ] Delete dead code `src/components/power-meter/PowerMeter.vue` (nothing imports it; the power meter is dropped, see `notes/project-brief.md`)
