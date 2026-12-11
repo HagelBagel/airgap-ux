@@ -56,6 +56,11 @@ export async function createSession(db: Db, userId: string): Promise<NewSession>
   return { token, expiresAt: row.expires_at, absoluteExpiresAt: row.absolute_expires_at }
 }
 
+/** Deletes the session for a cookie token. Does nothing when there is none. */
+export async function deleteSession(db: Db, token: string): Promise<void> {
+  await db.query(DELETE_SESSION_SQL, [hashToken(token)])
+}
+
 /**
  * Looks up the session for a cookie token. Returns null when there is none or
  * it has expired (and deletes an expired row). Writes at most once an hour per

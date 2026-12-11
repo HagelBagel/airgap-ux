@@ -3,6 +3,7 @@ import type { Db } from './db/pool.ts'
 import { projectRoutes } from './projects/routes.ts'
 import { sessionMiddleware } from './auth/sessionMiddleware.ts'
 import { signInRoutes } from './auth/signIn.ts'
+import { meRoutes, signOutRoutes } from './auth/signOutAndMe.ts'
 import { originCheck } from './http/originCheck.ts'
 
 export interface AppDeps {
@@ -19,6 +20,10 @@ export function createApp({ db, devUserId }: AppDeps): Hono {
 
   app.use('*', originCheck())
   app.route('/auth', signInRoutes({ db }))
+
+  app.route('/auth', signOutRoutes({ db }))
+  app.use('/auth/me', sessionMiddleware({ db, devUserId }))
+  app.route('/auth', meRoutes({ db }))
 
   app.use('/projects/*', sessionMiddleware({ db, devUserId }))
   app.route('/projects', projectRoutes({ db }))

@@ -29,6 +29,11 @@ export async function createUserWithPassword(db: Db, email: string, password: st
   return row.id
 }
 
+export async function findUserById(db: Db, id: string): Promise<{ id: string; email: string } | null> {
+  const { rows } = await db.query<{ id: string; email: string }>('SELECT id, email FROM users WHERE id = $1;', [id])
+  return rows[0] ?? null
+}
+
 const FIND_CREDENTIAL_SQL = `SELECT u.id AS user_id, c.password_hash
 FROM users u JOIN password_credentials c ON c.user_id = u.id
 WHERE u.email = $1;`
