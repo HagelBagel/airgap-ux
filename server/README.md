@@ -10,6 +10,7 @@ Settings come from the repo's root `.env` (copy it from `.env.example`): `DATABA
 docker compose up -d          # at the repo root: Postgres
 npx dbmate up                 # at the repo root: migrate the dev database
 npm run seed                  # here: insert the dev User from db/seed.sql
+npm run user:create -- <email> # here: create a User; prompts for the password (12–128 characters)
 npm run dev                   # here: API on http://127.0.0.1:3001/api
 ```
 
