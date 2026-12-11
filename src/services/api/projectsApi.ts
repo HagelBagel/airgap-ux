@@ -39,9 +39,23 @@ export async function deleteProject(id: string): Promise<void> {
   await request<void>(`/api/projects/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+let unauthorizedHandler: (() => void) | null = null
+
+/**
+ * Registers what happens when an API call (other than the /api/auth ones,
+ * where a 401 is an expected answer) comes back 401. Used by the auth guard.
+ */
+export function setUnauthorizedHandler(handler: (() => void) | null): void {
+  unauthorizedHandler = handler
+}
+
+/** The shared fetch wrapper: throws ApiError on a non-2xx answer. */
+export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, init)
   if (!res.ok) {
+    if (res.status === 401 && !path.startsWith('/api/auth/')) {
+      unauthorizedHandler?.()
+    }
     throw new ApiError(res.status, await errorMessage(res))
   }
   // 204 No Content has no body to parse; callers of such endpoints use T = void.
