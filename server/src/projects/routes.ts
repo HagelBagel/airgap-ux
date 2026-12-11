@@ -3,18 +3,17 @@ import { UUID_PATTERN } from '../config.ts'
 import type { Db } from '../db/pool.ts'
 import { parseProjectName, toProjectDto } from './dto.ts'
 import { createProject, deleteProject, listProjects } from './queries.ts'
+import type { Env } from '../auth/sessionMiddleware.ts'
 
 export interface ProjectRoutesDeps {
   db: Db
-  /** The current User. Comes from DEV_USER_ID until sign-in exists. */
-  currentUserId: () => string
 }
 
-export function projectRoutes({ db, currentUserId }: ProjectRoutesDeps): Hono {
-  const routes = new Hono()
+export function projectRoutes({ db }: ProjectRoutesDeps): Hono<Env> {
+  const routes = new Hono<Env>()
 
   routes.get('/', async (c) => {
-    const rows = await listProjects(db, currentUserId())
+    const rows = await listProjects(db, c.get('userId'))
     return c.json(rows.map(toProjectDto))
   })
 
@@ -24,7 +23,7 @@ export function projectRoutes({ db, currentUserId }: ProjectRoutesDeps): Hono {
     if (!parsed.ok) {
       return c.json({ error: parsed.error }, 400)
     }
-    const row = await createProject(db, currentUserId(), parsed.name)
+    const row = await createProject(db, c.get('userId'), parsed.name)
     return c.json(toProjectDto(row), 201)
   })
 
@@ -35,7 +34,7 @@ export function projectRoutes({ db, currentUserId }: ProjectRoutesDeps): Hono {
     if (!UUID_PATTERN.test(id)) {
       return c.json({ error: 'id must be a UUID.' }, 400)
     }
-    const deleted = await deleteProject(db, currentUserId(), id)
+    const deleted = await deleteProject(db, c.get('userId'), id)
     // Another User's Project answers 404, not 403: a 403 would confirm that
     // the id exists.
     if (!deleted) {
