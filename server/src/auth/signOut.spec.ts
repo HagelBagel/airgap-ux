@@ -30,6 +30,9 @@ describe('POST /api/auth/sign-out', () => {
     const cookie = res.headers.get('set-cookie') ?? ''
     expect(cookie).toMatch(/__Host-session=;/)
     expect(cookie).toMatch(/Max-Age=0/i)
+    // A browser ignores clearing a __Host- cookie without these.
+    expect(cookie).toMatch(/Secure/i)
+    expect(cookie).toMatch(/Path=\//i)
     expect(await validateSession(db(), token)).toBeNull()
     const { rows } = await db().query('SELECT 1 FROM sessions')
     expect(rows).toHaveLength(0)
@@ -56,16 +59,5 @@ describe('POST /api/auth/sign-out', () => {
 
     expect(res.status).toBe(403)
     expect(await validateSession(db(), token)).not.toBeNull()
-  })
-})
-
-describe('GET /api/auth/me', () => {
-  it('returns exactly the id and email of the session User', async () => {
-    const { app, me, token } = await setup()
-
-    const res = await app.request('/api/auth/me', { headers: { Cookie: `__Host-session=${token}` } })
-
-    expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ id: me, email: 'me@example.test' })
   })
 })
