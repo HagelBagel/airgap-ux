@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createApp } from '../app.ts'
+import { createSession } from '../auth/sessions.ts'
 import type { ProjectDto } from './dto.ts'
 import { insertProject, insertUser, useTestTransaction } from '../test/testDb.ts'
 
@@ -34,6 +35,18 @@ describe('GET /api/projects', () => {
     expect(new Date(body[0]!.createdAt).toISOString()).toBe(body[0]!.createdAt)
   })
 
+  it("lists the session User's Projects, not the dev User's, when a valid session cookie is sent", async () => {
+    const { app, me, other } = await setup()
+    await insertProject(db(), me, 'Dev user study')
+    const theirs = await insertProject(db(), other, 'Session user study')
+    const { token } = await createSession(db(), other)
+
+    const res = await app.request('/api/projects', { headers: { Cookie: `__Host-session=${token}` } })
+
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual([{ id: theirs, name: 'Session user study', createdAt: expect.any(String) }])
+  })
+
   it('returns an empty list when the User has no Projects', async () => {
     const { app } = await setup()
     const res = await app.request('/api/projects')
@@ -52,6 +65,22 @@ describe('POST /api/projects', () => {
     expect(body).toEqual({ id: expect.any(String), name: 'Onboarding study', createdAt: expect.any(String) })
     const { rows } = await db().query('SELECT owner_id, name FROM projects WHERE id = $1', [body.id])
     expect(rows).toEqual([{ owner_id: me, name: 'Onboarding study' }])
+  })
+
+  it('creates the Project under the session User when a valid session cookie is sent', async () => {
+    const { app, other } = await setup()
+    const { token } = await createSession(db(), other)
+    const init = postJson({ name: 'Session study' })
+
+    const res = await app.request('/api/projects', {
+      ...init,
+      headers: { ...init.headers, Cookie: `__Host-session=${token}` },
+    })
+
+    expect(res.status).toBe(201)
+    const body = (await res.json()) as ProjectDto
+    const { rows } = await db().query('SELECT owner_id FROM projects WHERE id = $1', [body.id])
+    expect(rows).toEqual([{ owner_id: other }])
   })
 
   it.each([
