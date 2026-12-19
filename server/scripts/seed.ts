@@ -3,12 +3,13 @@
 // dev-only data that production must never get. The seed User gets a known
 // password so you can sign in; it is hashed here, never stored in the SQL.
 
-const SEED_USER_ID = '00000000-0000-4000-8000-000000000001'
-const SEED_PASSWORD = 'dev-password-1234'
-
 import { readFile } from 'node:fs/promises'
 import pg from 'pg'
 import { hashPassword } from '../src/auth/passwords.ts'
+
+// Must match the User ID in db/seed.sql.
+const SEED_USER_ID = '00000000-0000-4000-8000-000000000001'
+const SEED_PASSWORD = 'dev-password-1234'
 
 const databaseUrl = process.env.DATABASE_URL
 if (!databaseUrl) {

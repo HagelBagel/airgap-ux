@@ -6,8 +6,6 @@ export interface Config {
   port: number
 }
 
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-
 export function loadConfig(env: NodeJS.ProcessEnv): Config {
   const databaseUrl = env.DATABASE_URL
   if (!databaseUrl) {
@@ -21,5 +19,3 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
 
   return { databaseUrl, port }
 }
-
-export { UUID_PATTERN }
