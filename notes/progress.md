@@ -867,3 +867,19 @@ CSS correctly code-split: `ResearchDashboard-*.css` (11.5 kB) emitted separately
 
 ### Next steps
 - Slice 5: 401 with no session, remove `DEV_USER_ID`, seed a User with a known password, account-deletion test. `Closes #48`. Rewrite the `/me` tests as noted in `docs/shortcuts.md`.
+
+
+## 2026-12-19 - HFP-008: deleting a Project with Segments (#31)
+
+### Files changed
+- `db/migrations/20261219161703_deferred_segments_participant_fk.sql` (new), `db/schema.sql`: `segments (participant_id, project_id) → participants` is now `DEFERRABLE INITIALLY DEFERRED`.
+- `server/src/db/deleteCascade.spec.ts` (new): deleting a Project or a User with a spoken Segment removes everything; deleting only the Participant is still rejected.
+- `docs/adr/0004-data-model.md`, `notes/migrations-summary.md`: the check runs at commit, not at the end of the statement.
+
+### Key decisions
+- The deferral also covers inserts and updates: in an explicit transaction, a Segment with a wrong Participant fails at `COMMIT`, not at the `INSERT`. The upload API (HFP-011) has to handle that.
+- The tests run `SET CONSTRAINTS ALL IMMEDIATE`, because they end in `ROLLBACK` and a deferred check would never fire.
+- Built through the agent pipeline: A1, A2, A3, one fix round (S1–S4, P1). Skipped: S5, insert code repeated from `projects.spec.ts`.
+
+### Next steps
+- HFP-025 slice 5 (#48).

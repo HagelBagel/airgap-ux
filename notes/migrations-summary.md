@@ -44,7 +44,7 @@ This is the second cascade exception:
 - **`SET NULL`** would keep the text but lose who said it, and scores must stay attributable to a speaker.
 - **`NO ACTION`** forces a merge: move the participant's segments to another participant first, then delete.
 
-Deleting a whole project still works. `NO ACTION` is checked at the end of the statement, and by then the segments are gone too. Both exceptions are recorded in the ADR.
+Deleting a whole project still works. The `segments` check on the participant is deferred to commit (migration `deferred_segments_participant_fk`), so the cascade through `transcripts` has removed the segments by the time it runs. Both exceptions are recorded in the ADR.
 
 ### 3. A quote is an excerpt: one segment plus offsets
 

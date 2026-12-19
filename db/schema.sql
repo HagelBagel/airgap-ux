@@ -793,7 +793,7 @@ ALTER TABLE ONLY public.rating_excerpts
 --
 
 ALTER TABLE ONLY public.segments
-    ADD CONSTRAINT segments_participant_id_project_id_fkey FOREIGN KEY (participant_id, project_id) REFERENCES public.participants(id, project_id);
+    ADD CONSTRAINT segments_participant_id_project_id_fkey FOREIGN KEY (participant_id, project_id) REFERENCES public.participants(id, project_id) DEFERRABLE INITIALLY DEFERRED;
 
 
 --
@@ -865,4 +865,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261109132042'),
     ('20261110133029'),
     ('20261123100911'),
-    ('20261123101003');
+    ('20261123101003'),
+    ('20261219161703');
