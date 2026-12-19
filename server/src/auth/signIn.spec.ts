@@ -3,7 +3,7 @@ import { createApp } from '../app.ts'
 import { validateSession } from './sessions.ts'
 import { verifyPassword } from './passwords.ts'
 import { createUserWithPassword } from './users.ts'
-import { insertUser, useTestTransaction } from '../test/testDb.ts'
+import { useTestTransaction } from '../test/testDb.ts'
 
 // Real hashing, but spied on so a test can see whether the hasher was reached.
 vi.mock('./passwords.ts', async (importActual) => {
@@ -16,11 +16,10 @@ const { db } = useTestTransaction()
 const PASSWORD = 'correct horse battery'
 
 async function setup() {
-  const devUser = await insertUser(db(), 'dev@example.test')
   const me = await createUserWithPassword(db(), 'me@example.test', PASSWORD)
   // app.request('/api/...') resolves against http://localhost, so a matching
   // Origin header is 'http://localhost'.
-  const app = createApp({ db: db(), devUserId: devUser })
+  const app = createApp({ db: db() })
   return { app, me }
 }
 

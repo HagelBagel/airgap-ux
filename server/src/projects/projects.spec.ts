@@ -10,28 +10,31 @@ const { db } = useTestTransaction()
 async function setup() {
   const me = await insertUser(db(), 'me@example.test')
   const other = await insertUser(db(), 'other@example.test')
-  const app = createApp({ db: db(), devUserId: me })
-  return { app, me, other }
+  const app = createApp({ db: db() })
+  const { token } = await createSession(db(), me)
+  // Every request acts as `me` through a real session, as a browser would.
+  const asMe = { Cookie: sessionCookieHeader(token) }
+  return { app, me, other, asMe }
 }
 
 // A browser always sends Origin on state-changing requests; the API requires it.
 const SAME_ORIGIN = { Origin: 'http://localhost' }
 
-function postJson(body: unknown) {
+function postJson(body: unknown, cookie: Record<string, string> = {}) {
   return {
     method: 'POST',
-    headers: { ...SAME_ORIGIN, 'Content-Type': 'application/json' },
+    headers: { ...SAME_ORIGIN, ...cookie, 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   }
 }
 
 describe('GET /api/projects', () => {
   it("returns only the current User's Projects, as camelCase JSON", async () => {
-    const { app, me, other } = await setup()
+    const { app, asMe, me, other } = await setup()
     const mine = await insertProject(db(), me, 'Onboarding study')
     await insertProject(db(), other, "Someone else's study")
 
-    const res = await app.request('/api/projects')
+    const res = await app.request('/api/projects', { headers: asMe })
 
     expect(res.status).toBe(200)
     const body = (await res.json()) as ProjectDto[]
@@ -39,30 +42,18 @@ describe('GET /api/projects', () => {
     expect(new Date(body[0]!.createdAt).toISOString()).toBe(body[0]!.createdAt)
   })
 
-  it("lists the session User's Projects, not the dev User's, when a valid session cookie is sent", async () => {
-    const { app, me, other } = await setup()
-    await insertProject(db(), me, 'Dev user study')
-    const theirs = await insertProject(db(), other, 'Session user study')
-    const { token } = await createSession(db(), other)
-
-    const res = await app.request('/api/projects', { headers: { Cookie: sessionCookieHeader(token) } })
-
-    expect(res.status).toBe(200)
-    expect(await res.json()).toEqual([{ id: theirs, name: 'Session user study', createdAt: expect.any(String) }])
-  })
-
   it('returns an empty list when the User has no Projects', async () => {
-    const { app } = await setup()
-    const res = await app.request('/api/projects')
+    const { app, asMe } = await setup()
+    const res = await app.request('/api/projects', { headers: asMe })
     expect(await res.json()).toEqual([])
   })
 })
 
 describe('POST /api/projects', () => {
   it('creates a Project with a trimmed name and returns 201', async () => {
-    const { app, me } = await setup()
+    const { app, asMe, me } = await setup()
 
-    const res = await app.request('/api/projects', postJson({ name: '  Onboarding study  ' }))
+    const res = await app.request('/api/projects', postJson({ name: '  Onboarding study  ' }, asMe))
 
     expect(res.status).toBe(201)
     const body = (await res.json()) as ProjectDto
@@ -71,48 +62,32 @@ describe('POST /api/projects', () => {
     expect(rows).toEqual([{ owner_id: me, name: 'Onboarding study' }])
   })
 
-  it('creates the Project under the session User when a valid session cookie is sent', async () => {
-    const { app, other } = await setup()
-    const { token } = await createSession(db(), other)
-    const init = postJson({ name: 'Session study' })
-
-    const res = await app.request('/api/projects', {
-      ...init,
-      headers: { ...init.headers, Cookie: sessionCookieHeader(token) },
-    })
-
-    expect(res.status).toBe(201)
-    const body = (await res.json()) as ProjectDto
-    const { rows } = await db().query('SELECT owner_id FROM projects WHERE id = $1', [body.id])
-    expect(rows).toEqual([{ owner_id: other }])
-  })
-
   it.each([
     ['empty', { name: '' }],
     ['only whitespace', { name: '   ' }],
     ['longer than 200 characters', { name: 'x'.repeat(201) }],
     ['missing', {}],
   ])('returns 400 when the name is %s', async (_label, body) => {
-    const { app } = await setup()
-    const res = await app.request('/api/projects', postJson(body))
+    const { app, asMe } = await setup()
+    const res = await app.request('/api/projects', postJson(body, asMe))
     expect(res.status).toBe(400)
     expect(await res.json()).toEqual({ error: expect.any(String) })
   })
 
   it('returns 400 when the body is not JSON', async () => {
-    const { app } = await setup()
+    const { app, asMe } = await setup()
     const res = await app.request('/api/projects', {
       method: 'POST',
-      headers: { ...SAME_ORIGIN, 'Content-Type': 'application/json' },
+      headers: { ...SAME_ORIGIN, ...asMe, 'Content-Type': 'application/json' },
       body: 'not json',
     })
     expect(res.status).toBe(400)
   })
 
   it('allows two Projects with the same name', async () => {
-    const { app } = await setup()
-    await app.request('/api/projects', postJson({ name: 'Pilot' }))
-    const res = await app.request('/api/projects', postJson({ name: 'Pilot' }))
+    const { app, asMe } = await setup()
+    await app.request('/api/projects', postJson({ name: 'Pilot' }, asMe))
+    const res = await app.request('/api/projects', postJson({ name: 'Pilot' }, asMe))
     expect(res.status).toBe(201)
   })
 })
@@ -133,7 +108,7 @@ describe('projects.name CHECK constraint', () => {
 
 describe('DELETE /api/projects/:id', () => {
   it('deletes the Project and, by cascade, its transcripts, segments and excerpts', async () => {
-    const { app, me } = await setup()
+    const { app, asMe, me } = await setup()
     const projectId = await insertProject(db(), me, 'Onboarding study')
     const transcript = await db().query<{ id: string }>(
       `INSERT INTO transcripts (project_id, title, raw_text, content_hash, source)
@@ -152,7 +127,7 @@ describe('DELETE /api/projects/:id', () => {
       [projectId, segmentId],
     )
 
-    const res = await app.request(`/api/projects/${projectId}`, { method: 'DELETE', headers: SAME_ORIGIN })
+    const res = await app.request(`/api/projects/${projectId}`, { method: 'DELETE', headers: { ...SAME_ORIGIN, ...asMe } })
 
     expect(res.status).toBe(204)
     const counts = await db().query(
@@ -167,55 +142,25 @@ describe('DELETE /api/projects/:id', () => {
   })
 
   it("returns 404 for another User's Project and leaves it in place", async () => {
-    const { app, other } = await setup()
+    const { app, asMe, other } = await setup()
     const theirs = await insertProject(db(), other, "Someone else's study")
 
-    const res = await app.request(`/api/projects/${theirs}`, { method: 'DELETE', headers: SAME_ORIGIN })
+    const res = await app.request(`/api/projects/${theirs}`, { method: 'DELETE', headers: { ...SAME_ORIGIN, ...asMe } })
 
     expect(res.status).toBe(404)
     const { rowCount } = await db().query('SELECT 1 FROM projects WHERE id = $1', [theirs])
-    expect(rowCount).toBe(1)
-  })
-
-  it("deletes the session User's own Project when a valid session cookie is sent", async () => {
-    const { app, other } = await setup()
-    const theirs = await insertProject(db(), other, 'Session user study')
-    const { token } = await createSession(db(), other)
-
-    const res = await app.request(`/api/projects/${theirs}`, {
-      method: 'DELETE',
-      headers: { ...SAME_ORIGIN, Cookie: sessionCookieHeader(token) },
-    })
-
-    expect(res.status).toBe(204)
-    const { rowCount } = await db().query('SELECT 1 FROM projects WHERE id = $1', [theirs])
-    expect(rowCount).toBe(0)
-  })
-
-  it("returns 404 when the session User deletes the dev User's Project, and leaves it in place", async () => {
-    const { app, me, other } = await setup()
-    const devs = await insertProject(db(), me, 'Dev user study')
-    const { token } = await createSession(db(), other)
-
-    const res = await app.request(`/api/projects/${devs}`, {
-      method: 'DELETE',
-      headers: { ...SAME_ORIGIN, Cookie: sessionCookieHeader(token) },
-    })
-
-    expect(res.status).toBe(404)
-    const { rowCount } = await db().query('SELECT 1 FROM projects WHERE id = $1', [devs])
     expect(rowCount).toBe(1)
   })
 
   it('returns 404 for an unknown id', async () => {
-    const { app } = await setup()
-    const res = await app.request('/api/projects/9b2f6a8e-1111-4000-8000-000000000000', { method: 'DELETE', headers: SAME_ORIGIN })
+    const { app, asMe } = await setup()
+    const res = await app.request('/api/projects/9b2f6a8e-1111-4000-8000-000000000000', { method: 'DELETE', headers: { ...SAME_ORIGIN, ...asMe } })
     expect(res.status).toBe(404)
   })
 
   it('returns 400 for an id that is not a UUID', async () => {
-    const { app } = await setup()
-    const res = await app.request('/api/projects/not-a-uuid', { method: 'DELETE', headers: SAME_ORIGIN })
+    const { app, asMe } = await setup()
+    const res = await app.request('/api/projects/not-a-uuid', { method: 'DELETE', headers: { ...SAME_ORIGIN, ...asMe } })
     expect(res.status).toBe(400)
   })
 })
@@ -229,5 +174,40 @@ describe('Origin header', () => {
       body: JSON.stringify({ name: 'No origin' }),
     })
     expect(res.status).toBe(403)
+  })
+})
+
+describe('without a valid session', () => {
+  async function expiredToken(userId: string): Promise<string> {
+    const { token } = await createSession(db(), userId)
+    await db().query(
+      "UPDATE sessions SET expires_at = now() - interval '1 minute' WHERE user_id = $1",
+      [userId],
+    )
+    return token
+  }
+
+  it('returns 401 on every Projects route with no cookie, and creates and deletes nothing', async () => {
+    const { app, other } = await setup()
+    const theirs = await insertProject(db(), other, "Someone else's study")
+
+    const list = await app.request('/api/projects')
+    const create = await app.request('/api/projects', postJson({ name: 'Sneaky' }))
+    const remove = await app.request(`/api/projects/${theirs}`, { method: 'DELETE', headers: SAME_ORIGIN })
+
+    expect([list.status, create.status, remove.status]).toEqual([401, 401, 401])
+    const { rows } = await db().query('SELECT name FROM projects ORDER BY name')
+    expect(rows).toEqual([{ name: "Someone else's study" }])
+  })
+
+  it('returns 401 for an unknown token and for an expired session', async () => {
+    const { app, me } = await setup()
+    const unknown = { Cookie: sessionCookieHeader(Buffer.alloc(32).toString('base64url')) }
+    const expired = { Cookie: sessionCookieHeader(await expiredToken(me)) }
+
+    for (const headers of [unknown, expired]) {
+      const res = await app.request('/api/projects', { headers })
+      expect(res.status).toBe(401)
+    }
   })
 })
