@@ -52,7 +52,7 @@ Every table has `id uuid` primary key and `created_at` / `updated_at`, except th
 - `transcripts.replaces_transcript_id` is set to null on delete: a cascade there would delete every newer version along with the old one.
 - `segments.participant_id` blocks the delete (`NO ACTION`): a cascade would cut the participant's segments, and every quote in them, out of an immutable transcript, and setting it to null would leave those quotes without a speaker. Deleting a participant means first moving their segments to another participant (a merge). It does not erase what they said; that stays in `raw_text` and the segment text (see Consequences).
 
-Deleting a project still removes everything, including all transcript versions and participants, because both exceptions are resolved within the same delete.
+Deleting a project still removes everything, including all transcript versions and participants, because both exceptions are resolved within the same transaction. The `segments.participant_id` check is `DEFERRABLE INITIALLY DEFERRED` (decided 2026-12-19; migration `deferred_segments_participant_fk`), so it runs at commit, after the cascade through `transcripts` has removed the segments. Deleting a participant on its own still fails at commit while segments reference them. The deferral also covers inserts and updates, so in an explicit transaction a segment with a wrong participant fails at COMMIT (23503), not at the INSERT; code that writes segments must handle that or run `SET CONSTRAINTS ... IMMEDIATE` first.
 
 | Table | Columns |
 |---|---|
