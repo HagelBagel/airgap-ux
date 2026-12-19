@@ -17,11 +17,11 @@ The text of one interview, never edited after upload. Target: the server replace
 _Avoid_: Document, recording, file (as a data term)
 
 **Segment**:
-One speaker's turn in a Transcript, created once by the parser on upload (target; today the client parses). Has an order, one Participant (or none) and its text as stored (target: speaker prefix already replaced by the Participant's label; the text itself is unchanged).
+One speaker's turn in a Transcript, created once by the parser on upload (target; today the client parses). Has an order, one Participant (or none) and its text. Target: the parser strips the speaker prefix from the Segment text and normalises whitespace; the Participant's label appears only in the Transcript's `raw_text`.
 _Avoid_: Utterance, line, turn
 
 **Participant**:
-A person in a Project's interviews, identified (target) by a pseudonymous label ("P3") and an optional real display name (personal data). Segments point to a Participant; the Participant's label is also kept on the Segment as `speaker_label`, never the name written in the file (target). The same person in two files is two Participants unless linked. In the code this is still `speakerId`.
+A person in a Project's interviews, identified (target) by a pseudonymous label ("P3") and an optional real display name (personal data). Segments point to a Participant; the Participant's label is also kept on the Segment as `speaker_label`, never the name written in the file (target). Target: the same person in two files is two Participants unless the researcher links them. In the code this is still `speakerId`.
 _Avoid_: Speaker, interviewee, respondent
 
 **Excerpt**:

@@ -24,11 +24,11 @@ A user owns projects, and everything else belongs to a project. Access control i
 
 ### Transcripts never change after upload
 
-On upload the server replaces the speaker prefixes with Participant labels (see "Names in uploaded text"), stores the result as `raw_text`, and parses it into segments once (as 0001 says). The server's segments are the ones that get stored; the client may run the same parser for a preview, which shows the file as the researcher wrote it and is not saved.
+On upload the server replaces recognised speaker prefixes with Participant labels (see "Names in uploaded text"), stores the result as `raw_text`, and parses it into segments once (as 0001 says). The server's segments are the ones that get stored; the client may run the same parser for a preview, which is not saved.
 
 Segments, and therefore quotes, are never re-parsed or edited. A changed file is uploaded as a **new version** (`replaces_transcript_id`), and the old version keeps its quotes. On upload:
 
-- same `content_hash` as an existing transcript in the project: warn that it is already uploaded (the hash is of the original file, see below);
+- same `content_hash` as an existing transcript in the project: warn that it is already uploaded (the hash is of the text before replacement);
 - same filename, different hash: ask whether it is a new version or a separate transcript.
 
 No diff is stored; both texts are kept, so a diff can be computed when needed. Moving quotes from an old version to a new one is a later feature.
@@ -39,27 +39,35 @@ No diff is stored; both texts are kept, so a diff can be computed when needed. M
 
 ### Speakers are participants
 
-Each project has `participants` with a pseudonymous `label` ("P3") and an optional real `display_name`. The server does not fill in `display_name` from the file; it is only set by the researcher. Segments keep the Participant's label as `speaker_label` (never the name written in the file) and point to a participant (null for text with no speaker).
+Each project has `participants` with a pseudonymous `label` ("P3") and an optional real `display_name`. Segments keep the Participant's label as `speaker_label` and point to a participant (both null for text with no speaker). See "Names in uploaded text".
 
 ### Names in uploaded text
 
-Decided 2026-12-19 (HFP-010, #33). Before storing anything, the server replaces each speaker prefix in the text with the Participant's pseudonymous label (`Ana:` becomes `P1:`). A name in a prefix is never saved.
+Decided 2026-12-19 (HFP-010, #33). Before storing anything, the server replaces each speaker prefix the parser recognises with the Participant's pseudonymous label (`Ana:` becomes `P1:`). A name in a recognised prefix is never saved.
 
-- **`raw_text`** is the text after replacement. It is not the file as uploaded. Prefixes are the only thing changed; the rest is stored as written.
-- **Segment offsets**: `start_char` / `end_char` point into the stored (replaced) `raw_text`, never into the original file.
-- **`content_hash`** is computed from the original upload, before replacement. Duplicate detection works (the same file gives the same hash), but the hash does not match the stored `raw_text`, so it cannot be used to check the stored text.
-- **`segments.speaker_label`** holds the Participant's label (`P1`), not the prefix as written.
-- **Names said inside the text stay** ("Hi, I'm Ana from Acme"). The upload screen warns the researcher about this. A find/replace step before storing is a later issue.
-- **The same person in two files becomes two Participants**, unless the researcher links them. Linking is a later feature.
+- **`raw_text`** is the text after replacement, not the file as uploaded. Only recognised prefixes are changed; the rest is stored as written.
+- **Segment offsets**: `start_char` / `end_char` point into the stored (replaced) `raw_text`. The parser trims lines, drops blank ones and joins continuation lines with a space, so for a multi-line turn the slice of `raw_text` equals `segments.text` only after whitespace is normalised.
+- **`content_hash`** is of the text as the server received it, encoded as UTF-8, before replacement (not the file's bytes). Duplicate detection works, but the hash does not match the stored `raw_text`, and the original is not kept.
+- **`segments.speaker_label`** is the Participant's label (`P1`), not the prefix as written. It is null for text before the first speaker, like `participant_id` (the parser's "Unknown" is not stored). `speaker_label` and the labels inside `raw_text` are a snapshot from upload: linking or merging Participants later does not change them. `participant_id` is what counts.
+- **`participants.display_name`** is not filled from the file. Only the researcher sets it.
+- **Names said inside the text stay** ("Hi, I'm Ana from Acme"), and so do `original_filename` and `title`, which are kept as they are. The upload screen warns the researcher about all three. A find/replace step before storing is a later issue.
+- **Speakers**: within one file, names that differ only in case or surrounding spaces are the same speaker. Every speaker in every file gets a new Participant, including in a new transcript version and including the same person in another file, unless the researcher links them (a later feature). The interviewer gets a `P` label and role `participant` like everyone else; the researcher can change the role later.
+- **The preview** in the browser may show the original names. It is not stored, and it is the only place to see who became `P1`.
 
-What a "prefix" is follows the parser (`parsePlainTextTranscript`): a line that starts with up to 40 letters, digits, spaces, `_ . ' -` and then a colon. Anything it treats as a speaker is replaced, whether or not it is a real name.
+A prefix is what `parsePlainTextTranscript` recognises: a line that starts with a letter or digit, followed by up to 39 more letters, digits, spaces or `_ . ' -`, then a colon. The promise covers only those. `[00:01] Ana:`, `Ana (Acme):` and prefixes over 40 characters are not recognised and are stored as written; `00:12 Ana: hi` is recognised as speaker `00` and leaves `12 Ana: hi`. The reverse also happens: `What I need: speed` is taken for a speaker, becomes `P2: speed`, and the words before the colon are lost for good, because the original is not kept. So the upload screen lists the detected speakers before anything is stored, and the researcher can cancel.
+
+Files that already use `P1:`-style prefixes are renumbered, so mentions in the text ("as P2 said") may point to someone else.
 
 Rejected for this decision:
 
 - **Keep the text as uploaded, pseudonyms only in the UI.** Simplest, but names in prefixes would sit in the database.
 - **A review and find/replace step before storing.** Covers names inside the text too, but is a feature of its own; it is left for a later issue.
 
-**Personal data that remains.** Where it is stored: `transcripts.raw_text` and `segments.text` (names and anything people say about themselves inside the text), `transcripts.original_filename` and `title` (a file name can contain a name; this decision does not cover it yet), `participants.display_name` (only if the researcher types one). Why: researchers need the words to read, tag and cite. Who sees it: the owner of the project, through the API. Deletion: deleting a project or user removes all of it, including every transcript version and participant, in one transaction (every foreign key cascades; see Tables). Deleting one transcript removes its segments and their excerpts, but not its Participants (they hold only a label). A Participant with segments cannot be deleted; their `display_name` can be cleared by an update, and what they said stays in the text until the transcript or project is deleted. The original file is not kept anywhere, and neither server logs nor error messages may contain a name from a prefix.
+**Personal data that remains.**
+
+- **Stored:** `transcripts.raw_text` and `segments.text` (names inside the text, names in prefixes the parser does not recognise, anything people say about themselves), `transcripts.original_filename` and `title`, and `participants.display_name` if the researcher types one. Participants otherwise hold only a label.
+- **Why:** researchers need the words to read, tag and cite. Only the project's owner sees them, through the API.
+- **Deletion:** deleting a project or user removes all of it, including every transcript version and Participant, in one transaction (the cascades and the two exceptions are under Tables). Deleting one transcript removes its segments and their excerpts, but its Participants stay, with any `display_name` the researcher typed. That name is removed by clearing it with an update, by deleting the Participant once no segments reference it, or by deleting the project. A Participant that still has segments cannot be deleted. The original file and the original prefixes are not kept anywhere, and server logs and error messages must not contain a name from a recognised prefix.
 
 ### Scores are computed, with an optional override
 
@@ -104,9 +112,9 @@ Deleting a project still removes everything, including all transcript versions a
 
 - The domain `Evidence` type needs a segment ID and offsets; the worker and `AnalysisProvider` must return them instead of free text.
 - The parser and the prefix replacement run on the server. If the API is not written in TypeScript, `parsePlainTextTranscript` must be ported and both versions kept in step.
-- Speaker prefixes are pseudonymised before storing, but `raw_text` and segment text still contain names said inside the text and anything people say about themselves. Removing those is a later issue (a find/replace step before storing); until then the upload screen warns the researcher.
-- `content_hash` does not match `raw_text`. Anything that wants to verify the stored text against the hash cannot; the original is not kept.
-- Because each file creates its own Participants, one person who appears in several files has several Participants until the researcher links them.
+- Recognised speaker prefixes are pseudonymised before storing, but `raw_text` and segment text still contain names said inside the text, unrecognised prefixes and anything people say about themselves, and `original_filename` and `title` can hold a name. Removing those is a later issue (a find/replace step before storing); until then the upload screen warns the researcher.
+- `content_hash` does not match `raw_text`, and the original is not kept, so the stored text cannot be checked against it.
+- Because each file creates its own Participants, one person in several files has several Participants until linked, and so several Outcome ratings on a job card. They count more than once in averages and Tension.
 - `mergeCards` must follow the merge rule above.
 - A transcription step (0002) fits in later: `source = 'transcription'` plus segment timestamps.
 - With `project_id` only on the top-level tables, the schema could not stop a row from linking things in two different projects (an excerpt and a tag, a segment and a participant, a job card and a participant). So `project_id` is also stored on `segments`, `excerpts`, `outcome_ratings` and the join tables, and every link to a parent is a composite foreign key on `(parent_id, project_id)` → `parent (id, project_id)` (decided 2026-11-10; migration `project_scoped_foreign_keys`). This is deliberate denormalization: the foreign keys reject a wrong copy, and rows never move between projects. The API only has to check that the user owns the project and pass its `project_id` on every insert. Enforcing it in the API instead was rejected: every write path, script and manual fix would have to remember the check.

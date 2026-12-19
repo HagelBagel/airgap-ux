@@ -71,6 +71,6 @@ Deleting a whole project still works. The `segments` check on the participant is
 
 ### 7. Privacy
 
-- Personal data is limited to `users.email`, `users.display_name` and `participants.display_name`, plus whatever people say in `raw_text` and segment text.
+- Personal data is limited to `users.email`, `users.display_name`, `participants.display_name`, `transcripts.original_filename` and `title`, plus whatever people say in `raw_text` and segment text.
 - Deleting a user or project cascades through everything, so their data can actually be deleted.
-- Scrubbing names from the transcript text itself is a separate privacy decision the ADR leaves open.
+- Decided 2026-12-19 (ADR 0004): speaker prefixes the parser recognises are replaced with Participant labels before storing. Names inside the text, file names and titles stay; scrubbing them is a later issue.
