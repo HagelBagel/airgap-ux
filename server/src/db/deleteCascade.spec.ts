@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import type pg from 'pg'
 import { insertProject, insertUser, useTestTransaction } from '../test/testDb.ts'
 
 const { db } = useTestTransaction()
@@ -20,17 +19,26 @@ async function setup() {
   )
   const transcriptId = t.rows[0]!.id
   const participantId = p.rows[0]!.id
-  await db().query(
+  const sg = await db().query<{ id: string }>(
     `INSERT INTO segments (transcript_id, project_id, participant_id, ordinal, text, start_char, end_char)
-     VALUES ($1, $2, $3, 0, 'Hello', 0, 5)`,
+     VALUES ($1, $2, $3, 0, 'Hello', 0, 5) RETURNING id`,
     [transcriptId, projectId, participantId],
   )
-  return { userId, projectId, participantId }
+  return { userId, projectId, transcriptId, participantId, segmentId: sg.rows[0]!.id }
 }
 
-async function count(client: pg.Client, table: string): Promise<number> {
-  const { rows } = await client.query<{ n: string }>(`SELECT count(*) AS n FROM ${table}`)
-  return Number(rows[0]!.n)
+type Ids = Awaited<ReturnType<typeof setup>>
+
+async function remaining(ids: Ids) {
+  const { rows } = await db().query(
+    `SELECT
+       (SELECT count(*)::int FROM projects WHERE id = $1) AS projects,
+       (SELECT count(*)::int FROM transcripts WHERE id = $2) AS transcripts,
+       (SELECT count(*)::int FROM participants WHERE id = $3) AS participants,
+       (SELECT count(*)::int FROM segments WHERE id = $4) AS segments`,
+    [ids.projectId, ids.transcriptId, ids.participantId, ids.segmentId],
+  )
+  return rows[0]
 }
 
 // The deferred check would only fire at COMMIT, which these tests never reach
@@ -41,35 +49,29 @@ async function checkConstraintsNow() {
 
 describe('deleting rows that own Segments spoken by a Participant', () => {
   it('deleting the Project removes its Transcript, Participant and Segment', async () => {
-    const { projectId } = await setup()
-    await db().query('DELETE FROM projects WHERE id = $1', [projectId])
+    const ids = await setup()
+    await db().query('DELETE FROM projects WHERE id = $1', [ids.projectId])
     await checkConstraintsNow()
-    expect(await count(db(), 'transcripts')).toBe(0)
-    expect(await count(db(), 'participants')).toBe(0)
-    expect(await count(db(), 'segments')).toBe(0)
+    expect(await remaining(ids)).toEqual({ projects: 0, transcripts: 0, participants: 0, segments: 0 })
   })
 
   it('deleting the User removes the Project and everything under it', async () => {
-    const { userId } = await setup()
-    await db().query('DELETE FROM users WHERE id = $1', [userId])
+    const ids = await setup()
+    await db().query('DELETE FROM users WHERE id = $1', [ids.userId])
     await checkConstraintsNow()
-    expect(await count(db(), 'projects')).toBe(0)
-    expect(await count(db(), 'participants')).toBe(0)
-    expect(await count(db(), 'segments')).toBe(0)
+    expect(await remaining(ids)).toEqual({ projects: 0, transcripts: 0, participants: 0, segments: 0 })
   })
 
   // Regression guard: passes before the fix too; it must keep passing after.
   it('deleting only the Participant is still rejected while Segments reference them', async () => {
     const { participantId } = await setup()
+    // A failed statement aborts the transaction; the savepoint keeps it usable for afterEach.
     await db().query('SAVEPOINT before_delete')
-    let failed = false
-    try {
+    const deleteParticipant = async () => {
       await db().query('DELETE FROM participants WHERE id = $1', [participantId])
       await checkConstraintsNow()
-    } catch (err) {
-      failed = (err as { code?: string }).code === '23503'
     }
-    expect(failed).toBe(true)
+    await expect(deleteParticipant()).rejects.toMatchObject({ code: '23503' })
     await db().query('ROLLBACK TO SAVEPOINT before_delete')
   })
 })
