@@ -66,3 +66,7 @@ Known simplifications, taken on purpose. Fixed in the refactor pass of the block
 - **`useProjectsStore.reset()` clearing `inFlight` is untested.** Without it, a `load()` started after a reset, while the old request is still pending, would join the stale promise and load nothing. (HFP-025, 11 Dec)
 - **Workbench colours checked by numbers, not by eye.** HFP-023 contrast ratios were computed from the token hex values; nobody has looked at the new green button, highlight fill and underline in a browser. (HFP-023, 10 Dec)
 - **Keyboard "Create Card" has gaps in its tests.** `ResearchWorkbench.keyboard.spec.ts` mocks `getSelection` (jsdom has no real selection or Tab order). Untested: limiting the card text to the paragraph on the mouse path, mouse-created cards not moving focus, Tab out of the menu closing it, a null `relatedTarget` on focusout being ignored, and real screen-reader output. (HFP-022, 10 Dec)
+
+## Resolved
+
+- ~~**`GET /api/auth/me` says "signed in" without a session.**~~ → the dev-User fallback is gone: `/me` now returns 401 without a valid session, with a "no cookie → 401" test in `me.spec.ts` (HFP-025 slice 5, #48). (fixed 19 Dec)
