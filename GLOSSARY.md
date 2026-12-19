@@ -13,15 +13,15 @@ The unit of research a User opens and works in; every Transcript, Tag, Insight a
 _Avoid_: Vault, workspace, study, folder
 
 **Transcript**:
-The text of one interview, stored as uploaded and never edited. A changed file is uploaded as a new **Transcript version** (`replaces_transcript_id`); the old version keeps its Excerpts. Belongs to one Project.
+The text of one interview, never edited after upload. Target: the server replaces speaker prefixes with Participant labels before storing, so the stored text is not the file as uploaded (names said inside the text stay); `content_hash` is of the original file. A changed file is uploaded as a new **Transcript version** (`replaces_transcript_id`); the old version keeps its Excerpts. Belongs to one Project.
 _Avoid_: Document, recording, file (as a data term)
 
 **Segment**:
-One speaker's turn in a Transcript, created once by the parser on upload (target; today the client parses). Has an order, one Participant (or none) and the text exactly as written.
+One speaker's turn in a Transcript, created once by the parser on upload (target; today the client parses). Has an order, one Participant (or none) and its text as stored (target: speaker prefix already replaced by the Participant's label; the text itself is unchanged).
 _Avoid_: Utterance, line, turn
 
 **Participant**:
-A person in a Project's interviews, identified (target) by a pseudonymous label ("P3") and an optional real display name (personal data). Segments point to a Participant; the label as written in the file stays on the Segment as `speaker_label` (target). In the code this is still `speakerId`.
+A person in a Project's interviews, identified (target) by a pseudonymous label ("P3") and an optional real display name (personal data). Segments point to a Participant; the Participant's label is also kept on the Segment as `speaker_label`, never the name written in the file (target). The same person in two files is two Participants unless linked. In the code this is still `speakerId`.
 _Avoid_: Speaker, interviewee, respondent
 
 **Excerpt**:
@@ -68,5 +68,5 @@ Target is the ADR 0004 term. Follow-ups are in `notes/task-list.md`.
 - **Excerpt vs Evidence/quote**: `Evidence` is free text plus `speakerId`, matched to Segments by word overlap. Target: Evidence is a set of Excerpts with a segment ID and offsets (HFP-014, #37).
 - **Stored vs computed scores**: `JobCard` stores `averageImportance`, `averageSatisfaction`, `opportunityScore` and `hasTension`, and the sliders overwrite the averages. Target: compute them from Outcome ratings; sliders write overrides. Computing from ratings is HFP-015 (#38); the slider overrides are a separate follow-up in `notes/task-list.md`.
 - **Origin vs edited flag**: the code has `JobCard.hasBeenManuallyEdited` (set for manual and merged cards). Target: `origin` (`ai` | `manual`).
-- **Segment creation**: today the client parses the transcript; target is the server parsing once on upload (ADR 0004).
+- **Segment creation**: today the client parses the transcript; target is the server parsing once on upload (ADR 0004), after replacing speaker prefixes with Participant labels (amended 2026-12-19).
 - **Not in the code yet**: Transcript (`ResearchProject` holds `segments` directly), Transcript version, Excerpt, Tag, Insight.
