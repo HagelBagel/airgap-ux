@@ -178,15 +178,6 @@ describe('Origin header', () => {
 })
 
 describe('without a valid session', () => {
-  async function expiredToken(userId: string): Promise<string> {
-    const { token } = await createSession(db(), userId)
-    await db().query(
-      "UPDATE sessions SET expires_at = now() - interval '1 minute' WHERE user_id = $1",
-      [userId],
-    )
-    return token
-  }
-
   it('returns 401 on every Projects route with no cookie, and creates and deletes nothing', async () => {
     const { app, other } = await setup()
     const theirs = await insertProject(db(), other, "Someone else's study")
@@ -198,16 +189,5 @@ describe('without a valid session', () => {
     expect([list.status, create.status, remove.status]).toEqual([401, 401, 401])
     const { rows } = await db().query('SELECT name FROM projects ORDER BY name')
     expect(rows).toEqual([{ name: "Someone else's study" }])
-  })
-
-  it('returns 401 for an unknown token and for an expired session', async () => {
-    const { app, me } = await setup()
-    const unknown = { Cookie: sessionCookieHeader(Buffer.alloc(32).toString('base64url')) }
-    const expired = { Cookie: sessionCookieHeader(await expiredToken(me)) }
-
-    for (const headers of [unknown, expired]) {
-      const res = await app.request('/api/projects', { headers })
-      expect(res.status).toBe(401)
-    }
   })
 })

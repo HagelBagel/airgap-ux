@@ -1,7 +1,10 @@
 // Guard for the account-deletion promise (ADR 0001, privacy): deleting a users
-// row leaves nothing of that User behind. Passes today because every foreign key
-// cascades; it fails if someone adds a table without ON DELETE CASCADE.
-// Not covered here: a Segment that has a Participant (separate bug, own spec).
+// row leaves nothing of that User behind, and another User's rows are untouched.
+// It fails if a table is added to the database without being added to the lists
+// below (checked against the real tables), and if a table's rows survive.
+// Not every foreign key cascades: segments -> participants is DEFERRABLE INITIALLY
+// DEFERRED without a cascade. A Segment with a Participant is covered by
+// server/src/db/deleteCascade.spec.ts (HFP-008, #31); this spec's Segment has none.
 
 import { describe, expect, it } from 'vitest'
 import type pg from 'pg'
@@ -11,6 +14,14 @@ import { insertProject, useTestTransaction } from '../test/testDb.ts'
 
 const { db } = useTestTransaction()
 
+// The single source of truth for the tables this spec checks: table -> the column
+// that ties its rows to the deleted User (own tables) or to the Project.
+const OWN_TABLES = {
+  users: 'id',
+  password_credentials: 'user_id',
+  sessions: 'user_id',
+  projects: 'owner_id',
+}
 const PROJECT_TABLES = [
   'transcripts',
   'segments',
@@ -24,6 +35,7 @@ const PROJECT_TABLES = [
   'outcome_ratings',
   'rating_excerpts',
 ]
+const COVERED_TABLES = [...Object.keys(OWN_TABLES), ...PROJECT_TABLES]
 
 async function one(client: pg.Client, sql: string, params: unknown[]): Promise<string> {
   const { rows } = await client.query<{ id: string }>(sql, params)
@@ -88,15 +100,10 @@ async function fillProject(client: pg.Client, ownerId: string, name: string): Pr
 
 async function rowsFor(client: pg.Client, userId: string, projectId: string) {
   const counts: Record<string, number> = {}
-  const own = await client.query(
-    `SELECT
-       (SELECT count(*)::int FROM users WHERE id = $1) AS users,
-       (SELECT count(*)::int FROM password_credentials WHERE user_id = $1) AS password_credentials,
-       (SELECT count(*)::int FROM sessions WHERE user_id = $1) AS sessions,
-       (SELECT count(*)::int FROM projects WHERE owner_id = $1) AS projects`,
-    [userId],
-  )
-  Object.assign(counts, own.rows[0])
+  for (const [table, column] of Object.entries(OWN_TABLES)) {
+    const { rows } = await client.query(`SELECT count(*)::int AS n FROM ${table} WHERE ${column} = $1`, [userId])
+    counts[table] = rows[0].n
+  }
   for (const table of PROJECT_TABLES) {
     const { rows } = await client.query(`SELECT count(*)::int AS n FROM ${table} WHERE project_id = $1`, [projectId])
     counts[table] = rows[0].n
@@ -105,6 +112,14 @@ async function rowsFor(client: pg.Client, userId: string, projectId: string) {
 }
 
 describe('deleting a User', () => {
+  it('covers every table in the database', async () => {
+    const { rows } = await db().query<{ table_name: string }>(
+      `SELECT table_name FROM information_schema.tables
+       WHERE table_schema = 'public' AND table_type = 'BASE TABLE' AND table_name <> 'schema_migrations'`,
+    )
+    expect(rows.map((r) => r.table_name).sort()).toEqual([...COVERED_TABLES].sort())
+  })
+
   it('leaves nothing owned by that User and keeps every row of another User', async () => {
     const gone = await createUserWithPassword(db(), 'gone@example.test', 'correct horse battery')
     const stays = await createUserWithPassword(db(), 'stays@example.test', 'correct horse battery')
@@ -118,7 +133,7 @@ describe('deleting a User', () => {
 
     const after = await rowsFor(db(), gone, goneProject)
     expect(Object.values(after).every((n) => n === 0)).toBe(true)
-    expect(Object.keys(after)).toHaveLength(4 + PROJECT_TABLES.length)
+    expect(Object.keys(after)).toHaveLength(COVERED_TABLES.length)
     expect(await rowsFor(db(), stays, staysProject)).toEqual(before)
     expect(before.projects).toBe(1)
     expect(before.transcripts).toBe(1)
