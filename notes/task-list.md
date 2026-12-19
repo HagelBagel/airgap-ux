@@ -52,7 +52,10 @@
 - [ ] Add segment ID + offsets to the domain `Evidence` type; worker returns them instead of word-overlap matching (ADR 0004) (HFP-014, #37)
 - [ ] Rework `mergeCards` to ADR 0004's merge rule (primary card's rating per participant wins) and compute averages from ratings, not from card averages (HFP-015, #38)
 - [ ] Later: move excerpts from an old transcript version to a new one (re-anchor by exact text, flag misses for review)
-- [ ] Block 2: decide whether to remove participant names from `raw_text` / segment text on upload (ADR 0004 consequence)
+- [x] Block 2: decide whether to remove participant names from `raw_text` / segment text on upload (ADR 0004 consequence). Decided 2026-12-19 in HFP-010 (#33): the server replaces recognised speaker prefixes with `P` labels; built in HFP-011 (#34)
+- [ ] Recognise more speaker prefix formats in `parsePlainTextTranscript`, so their names are replaced too: `[00:01] Ana:`, `00:12 Ana:`, `Ana (Acme):`. Found 2026-12-19 in HFP-010
+- [ ] Later: a find/replace step before a transcript is stored, for names said inside the text (HFP-010)
+- [ ] Later: let the researcher link Participants who are the same person, and change a Participant's role to interviewer (HFP-010)
 - [x] Clean up UI left over from the air-gapped design: subtitle, privacy badge, Settings button and `AppSettings.vue`; shared `AppHeader` with one `<h1>` per page (HFP-026, #50)
 - [ ] Maybe later: a "where is this project stored" indicator (local or hosted) once local storage returns. The old "100% Private" badge was removed in HFP-026 because it no longer matched the hosted design
 
