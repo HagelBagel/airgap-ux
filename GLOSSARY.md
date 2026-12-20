@@ -17,7 +17,7 @@ The text of one interview, never edited after upload. Target: the server replace
 _Avoid_: Document, recording, file (as a data term)
 
 **Segment**:
-One speaker's turn in a Transcript, created once by the parser on upload (target; today the client parses). Has an order, one Participant (or none) and its text. Target: the parser strips the speaker prefix from the Segment text and normalises whitespace; the Participant's label appears in the Transcript's `raw_text` and in each Segment's `speaker_label`.
+One speaker's turn in a Transcript, created once by the parser on upload (target; today the client parses). Has an order, one Participant (or none) and its text. Target: the parser strips the speaker prefix from the Segment text and normalises whitespace; the Participant's label appears in the Transcript's `raw_text` and in the `speaker_label` of each Segment that has a Participant.
 _Avoid_: Utterance, line, turn
 
 **Participant**:
