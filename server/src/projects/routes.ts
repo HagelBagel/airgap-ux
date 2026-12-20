@@ -1,9 +1,10 @@
 import { Hono } from 'hono'
-import { UUID_PATTERN } from '../config.ts'
 import type { Db } from '../db/pool.ts'
 import { parseProjectName, toProjectDto } from './dto.ts'
 import { createProject, deleteProject, listProjects } from './queries.ts'
 import type { Env } from '../auth/sessionMiddleware.ts'
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export interface ProjectRoutesDeps {
   db: Db

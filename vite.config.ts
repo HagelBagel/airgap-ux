@@ -11,7 +11,10 @@ export default defineConfig({
     // /api keeps app and API on one origin, so the browser needs no CORS and
     // a future session cookie can stay SameSite=Strict. See ADR 0005.
     proxy: {
-      '/api': 'http://127.0.0.1:3001',
+      // changeOrigin must stay false (the string shorthand turns it on): the API
+      // compares the browser's Origin with the Host it sees (originCheck.ts), so
+      // a rewritten Host makes every POST and DELETE a 403.
+      '/api': { target: 'http://127.0.0.1:3001', changeOrigin: false },
     },
   },
 

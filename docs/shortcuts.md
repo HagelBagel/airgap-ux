@@ -56,7 +56,6 @@ Known simplifications, taken on purpose. Fixed in the refactor pass of the block
 - **Origin check compares against the URL the API sees.** `server/src/http/originCheck.ts` uses `new URL(c.req.url).origin`. Behind a reverse proxy that terminates TLS, the API sees `http://` while browsers send `https://`, so every write would get 403. Compare against a configured public origin? Decide with the host (HFP-024). (HFP-025, 11 Dec)
 - **Sign-in rate limit keys on the TCP peer address.** Behind a proxy every request has the proxy's IP, so 10 failures from anyone would lock everyone out of sign-in. Trust `X-Forwarded-For` from the proxy only? Decide with the host (HFP-024). (HFP-025, 11 Dec)
 - **No password rehash on sign-in.** ADR 0006 says old hashes are upgraded on the next successful sign-in; `argon2.needsRehash` is never called. Harmless while every hash uses the current parameters; needed the first time they're raised. (HFP-025, 11 Dec)
-- **`GET /api/auth/me` says "signed in" without a session.** With no cookie or an expired one, the session middleware falls back to the dev User, so `/me` answers 200 with the dev User's id and email. Slice 5 (401 with no session) fixes it, and must add a "no cookie → 401 on `/me`" test; today's tests only cover the signed-in case. Slice 5 must also rewrite the "user row missing → 401" test in `me.spec.ts`: it reaches that branch through the dev-User fallback, so once the fallback is gone it passes because of the middleware and stops covering `me.ts`. Use a session whose User is gone instead, if the foreign key allows it. (HFP-025, 11 Dec)
 - **App shows a blank page when `/me` fails.** If `GET /api/auth/me` fails with a network error or a 500, the router guard's navigation is aborted and nothing renders, with no message. Needs an error screen or a retry. (HFP-025, 11 Dec)
 
 ## Accessibility (by 17 Jan)
@@ -67,3 +66,7 @@ Known simplifications, taken on purpose. Fixed in the refactor pass of the block
 - **`useProjectsStore.reset()` clearing `inFlight` is untested.** Without it, a `load()` started after a reset, while the old request is still pending, would join the stale promise and load nothing. (HFP-025, 11 Dec)
 - **Workbench colours checked by numbers, not by eye.** HFP-023 contrast ratios were computed from the token hex values; nobody has looked at the new green button, highlight fill and underline in a browser. (HFP-023, 10 Dec)
 - **Keyboard "Create Card" has gaps in its tests.** `ResearchWorkbench.keyboard.spec.ts` mocks `getSelection` (jsdom has no real selection or Tab order). Untested: limiting the card text to the paragraph on the mouse path, mouse-created cards not moving focus, Tab out of the menu closing it, a null `relatedTarget` on focusout being ignored, and real screen-reader output. (HFP-022, 10 Dec)
+
+## Resolved
+
+- ~~**`GET /api/auth/me` says "signed in" without a session.**~~ → the dev-User fallback is gone: `/me` now returns 401 without a valid session, with a "no cookie → 401" test in `me.spec.ts` (HFP-025 slice 5, #48). (fixed 19 Dec)
