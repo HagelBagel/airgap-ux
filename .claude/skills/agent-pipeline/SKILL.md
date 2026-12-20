@@ -61,7 +61,7 @@ Keep the S and P lists to things the owner decides. Findings that step 7 covers 
 
 Route each chosen fix: a missing or wrong test goes to A1, everything else to A2. Continue the same agents with SendMessage; if an agent's id is gone (new session), dispatch a fresh one with the same brief plus the findings. Then verify again (step 4) and re-review with a fresh A3 over the fix commits only (fixed point: the commit before the fixes).
 
-At most **2** fix rounds. Findings still open after that go to the owner as a list, and the PR is opened anyway.
+At most **1** fix rounds. Findings still open after that go to the owner as a list, and the PR is opened anyway.
 
 Skipped findings the owner wants remembered, and important missing tests, go in `docs/shortcuts.md` (its format is at the top of that file).
 

@@ -884,6 +884,25 @@ CSS correctly code-split: `ResearchDashboard-*.css` (11.5 kB) emitted separately
 ### Next steps
 - HFP-025 slice 5 (#48).
 
+## 2026-12-19 - HFP-025 slice 5: require a session (#48)
+
+### Files changed
+- `server/src/auth/sessionMiddleware.ts`, `app.ts`, `config.ts`, `index.ts`: no valid session → 401; the dev User fallback and `DEV_USER_ID` are gone (also from `.env.example`). The middleware is restyled to the `server/` style.
+- `server/scripts/seed.ts`: gives the seed User a known password, so you can sign in locally.
+- `server/src/projects/routes.ts`: `UUID_PATTERN` moved here from `config.ts`.
+- `vite.config.ts`: the dev proxy keeps the browser's `Host` header.
+- `server/src/auth/accountDeletion.spec.ts` (new): deleting a User leaves no rows behind; its table list is compared with the real tables, so a new table fails the spec until it is added. Other server specs sign in with a real session.
+- ADR 0005 and 0006, `server/README.md`, `docs/shortcuts.md` (the `/me` entry is now under "Resolved").
+
+### Key decisions
+- Vite's string proxy form sets `changeOrigin: true`, so the `Origin` check answered every POST and DELETE through the dev server with 403 (on `main` since #73). The specs missed it because they call the API directly.
+- The unknown-token and expired-session cases are tested once, in `sessionMiddleware.spec.ts`; the route specs only check the no-cookie case.
+- Built through the agent pipeline: A1, A2, A3, one fix round (S1–S4, P1, P3). P2 (operator scripts) went to the task list.
+
+### Next steps
+- After merging: remove `DEV_USER_ID` from your local `.env` and run `npm run seed` in `server/`.
+- HFP-010 (#33) and HFP-012 (#35).
+
 ## 2026-12-19 - HFP-010: participant names in transcript text (#33)
 
 ### Files changed
