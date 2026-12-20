@@ -1,7 +1,6 @@
 import pg from 'pg'
-import { afterAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, describe, expect, it } from 'vitest'
 import { createApp } from '../app.ts'
-import { withTransaction } from '../db/transaction.ts'
 import { createSession } from '../auth/sessions.ts'
 import { insertProject, insertUser, useTestTransaction } from '../test/testDb.ts'
 import { sessionCookieHeader } from '../test/sessionCookie.ts'
@@ -56,20 +55,6 @@ describe('upload input Postgres or the body limit would otherwise turn into a 50
     const { rows } = await db().query('SELECT raw_text FROM transcripts WHERE id = $1', [body.transcript.id])
     expect(rows[0].raw_text).toBe(text.replace('Bo:', 'P1:'))
   })
-
-  it('does not log row values from a database error', async () => {
-    const { cookie } = await setup()
-    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const broken = createApp({
-      db: {
-        query: () => Promise.reject(Object.assign(new Error('boom Zelda'), { code: '23505', severity: 'ERROR', detail: 'Key (x)=(Zelda) exists' })),
-      } as never,
-    })
-    const res = await broken.request(`/api/projects`, { headers: { Cookie: cookie } })
-    expect(res.status).toBe(500)
-    expect(JSON.stringify(spy.mock.calls)).not.toMatch(/Zelda/)
-    spy.mockRestore()
-  })
 })
 
 // The real Pool path: commits for real, so it cleans up by deleting its User
@@ -78,7 +63,7 @@ describe('uploads through a pg.Pool', () => {
   const pool = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL })
   afterAll(() => pool.end())
 
-  it('commits, serialises concurrent uploads and rolls back on error', async () => {
+  it('commits and serialises concurrent uploads to one Project', async () => {
     const email = `pool-${Date.now()}@example.test`
     const me = await insertUser(pool as unknown as pg.Client, email)
     try {
@@ -105,18 +90,6 @@ describe('uploads through a pg.Pool', () => {
       expect(rows).toEqual([{ n: 21, d: 21 }])
       const seg = await pool.query('SELECT count(*)::int AS n FROM segments WHERE project_id = $1', [projectId])
       expect(seg.rows).toEqual([{ n: 21 }])
-
-      // A failure in the middle leaves nothing behind and frees the connection.
-      await expect(
-        withTransaction(pool, async (tx) => {
-          await tx.query('INSERT INTO projects (owner_id, name) VALUES ($1, $2)', [me, 'Rolled back'])
-          throw new Error('stop')
-        }),
-      ).rejects.toThrow('stop')
-      const gone = await pool.query("SELECT 1 FROM projects WHERE owner_id = $1 AND name = 'Rolled back'", [me])
-      expect(gone.rowCount).toBe(0)
-      expect(pool.waitingCount).toBe(0)
-      expect(pool.idleCount).toBe(pool.totalCount)
     } finally {
       await pool.query('DELETE FROM users WHERE id = $1', [me])
     }

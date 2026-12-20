@@ -16,34 +16,39 @@ import { withTransaction } from '../db/transaction.ts'
 import {
   titleFromFilename,
   toSegmentDto,
-  toTranscriptListDto,
+  toTranscriptSummaryDto,
   type SegmentRow,
   type TranscriptDto,
-  type TranscriptListDto,
+  type TranscriptSummaryDto,
   type TranscriptRow,
 } from './dto.ts'
 
 const OWNED_PROJECT_SQL = `SELECT id FROM projects WHERE id = $1 AND owner_id = $2`
 
-const LIST_SQL = `SELECT id, title, original_filename, created_at FROM transcripts
-  WHERE project_id = $1
-  ORDER BY created_at DESC, id`
+// The read queries join through projects so that owner_id is part of the SQL
+// itself, not only of the ownership check before it.
+const LIST_SQL = `SELECT t.id, t.title, t.original_filename, t.created_at
+  FROM transcripts t JOIN projects p ON p.id = t.project_id
+  WHERE t.project_id = $1 AND p.owner_id = $2
+  ORDER BY t.created_at DESC, t.id`
 
-const GET_SQL = `SELECT id, title, original_filename, created_at FROM transcripts
-  WHERE id = $1 AND project_id = $2`
+const GET_SQL = `SELECT t.id, t.title, t.original_filename, t.created_at
+  FROM transcripts t JOIN projects p ON p.id = t.project_id
+  WHERE t.id = $1 AND t.project_id = $2 AND p.owner_id = $3`
 
-const SEGMENTS_SQL = `SELECT id, ordinal, participant_id, speaker_label, text, start_char, end_char
-  FROM segments WHERE transcript_id = $1 AND project_id = $2
-  ORDER BY ordinal`
+const SEGMENTS_SQL = `SELECT s.id, s.ordinal, s.participant_id, s.speaker_label, s.text, s.start_char, s.end_char
+  FROM segments s JOIN projects p ON p.id = s.project_id
+  WHERE s.transcript_id = $1 AND s.project_id = $2 AND p.owner_id = $3
+  ORDER BY s.ordinal`
 
 export async function listTranscripts(
   db: Db,
   ownerId: string,
   projectId: string,
-): Promise<TranscriptListDto[] | null> {
+): Promise<TranscriptSummaryDto[] | null> {
   if (!(await ownsProject(db, ownerId, projectId))) return null
-  const { rows } = await db.query<TranscriptRow>(LIST_SQL, [projectId])
-  return rows.map(toTranscriptListDto)
+  const { rows } = await db.query<TranscriptRow>(LIST_SQL, [projectId, ownerId])
+  return rows.map(toTranscriptSummaryDto)
 }
 
 export async function getTranscript(
@@ -53,7 +58,7 @@ export async function getTranscript(
   transcriptId: string,
 ): Promise<TranscriptDto | null> {
   if (!(await ownsProject(db, ownerId, projectId))) return null
-  return readTranscript(db, projectId, transcriptId)
+  return readTranscript(db, ownerId, projectId, transcriptId)
 }
 
 async function ownsProject(db: Db, ownerId: string, projectId: string): Promise<boolean> {
@@ -61,12 +66,17 @@ async function ownsProject(db: Db, ownerId: string, projectId: string): Promise<
   return rows.length === 1
 }
 
-async function readTranscript(db: Db, projectId: string, transcriptId: string): Promise<TranscriptDto | null> {
-  const t = await db.query<TranscriptRow>(GET_SQL, [transcriptId, projectId])
+async function readTranscript(
+  db: Db,
+  ownerId: string,
+  projectId: string,
+  transcriptId: string,
+): Promise<TranscriptDto | null> {
+  const t = await db.query<TranscriptRow>(GET_SQL, [transcriptId, projectId, ownerId])
   const row = t.rows[0]
   if (!row) return null
-  const s = await db.query<SegmentRow>(SEGMENTS_SQL, [transcriptId, projectId])
-  return { ...toTranscriptListDto(row), segments: s.rows.map(toSegmentDto) }
+  const s = await db.query<SegmentRow>(SEGMENTS_SQL, [transcriptId, projectId, ownerId])
+  return { ...toTranscriptSummaryDto(row), segments: s.rows.map(toSegmentDto) }
 }
 
 export type UploadResult =
@@ -134,7 +144,13 @@ export function uploadTranscript(
 
     if (located.length > 0) {
       // The text now holds labels, so a segment's speaker is already a label.
-      const ids = located.map((s) => (s.speaker === null ? null : participantIds.get(s.speaker.toLowerCase())!))
+      const ids = located.map((s) => {
+        if (s.speaker === null) return null
+        const id = participantIds.get(s.speaker.toLowerCase())
+        // A segment must never silently lose its participant.
+        if (!id) throw new Error('A segment speaker has no Participant.')
+        return id
+      })
       await tx.query(
         `INSERT INTO segments (project_id, transcript_id, ordinal, participant_id, speaker_label, text, start_char, end_char)
          SELECT $1, $2, ordinal - 1, participant_id, speaker_label, text, start_char, end_char
@@ -152,7 +168,7 @@ export function uploadTranscript(
       )
     }
 
-    const transcript = (await readTranscript(tx, projectId, transcriptId))!
+    const transcript = (await readTranscript(tx, ownerId, projectId, transcriptId))!
     return {
       kind: 'created',
       transcript,

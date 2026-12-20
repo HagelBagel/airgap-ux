@@ -17,7 +17,7 @@ export interface SegmentRow {
   end_char: number
 }
 
-export interface TranscriptListDto {
+export interface TranscriptSummaryDto {
   id: string
   title: string
   originalFilename: string | null
@@ -36,11 +36,11 @@ export interface SegmentDto {
   endChar: number
 }
 
-export interface TranscriptDto extends TranscriptListDto {
+export interface TranscriptDto extends TranscriptSummaryDto {
   segments: SegmentDto[]
 }
 
-export function toTranscriptListDto(row: TranscriptRow): TranscriptListDto {
+export function toTranscriptSummaryDto(row: TranscriptRow): TranscriptSummaryDto {
   return {
     id: row.id,
     title: row.title,

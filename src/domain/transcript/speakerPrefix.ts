@@ -8,7 +8,9 @@
  */
 
 // A short name starting with a letter or digit, followed by a colon.
-const SPEAKER_LINE = /^([\p{L}\p{N}][\p{L}\p{N}_ .'-]{0,39}):(.*)$/u;
+// Combining marks are allowed so a decomposed accent (e + U+0301) is a name
+// character; the dotAll flag lets U+2028/U+2029 inside the rest of the line.
+const SPEAKER_LINE = /^([\p{L}\p{N}][\p{L}\p{M}\p{N}_ .'-]{0,39}):(.*)$/su;
 
 export interface SpeakerPrefix {
   /** The name as written, without surrounding spaces. */
@@ -41,10 +43,13 @@ export function matchSpeakerPrefix(line: string): SpeakerPrefix | null {
   };
 }
 
-/** Split text into lines on \n or \r\n, keeping each line's start index. */
+/**
+ * Split text into lines on \n, \r\n or a lone \r (\r\n is one break), keeping
+ * each line's start index. U+2028 and U+2029 do not break a line.
+ */
 export function splitLines(text: string): TranscriptLine[] {
   const lines: TranscriptLine[] = [];
-  const separator = /\r?\n/g;
+  const separator = /\r\n|\r|\n/g;
   let start = 0;
   for (;;) {
     const found = separator.exec(text);
@@ -56,11 +61,11 @@ export function splitLines(text: string): TranscriptLine[] {
 }
 
 /**
- * Two names are the same speaker when they differ only in case or in
- * surrounding spaces.
+ * Two names are the same speaker when they differ only in case, in
+ * surrounding spaces or in Unicode form (decomposed or precomposed accents).
  */
 export function speakerKey(name: string): string {
-  return name.trim().toLowerCase();
+  return name.normalize('NFC').trim().toLowerCase();
 }
 
 export interface DetectedSpeaker {
