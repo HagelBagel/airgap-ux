@@ -7,6 +7,7 @@
 import { defineStore } from 'pinia'
 import { readonly, ref } from 'vue'
 import * as projectsApi from '../services/api/projectsApi'
+import { messageOf } from '../services/api/messageOf'
 import type { Project } from '../services/api/projectsApi'
 
 export type ProjectsStatus = 'idle' | 'loading' | 'ready' | 'error'
@@ -97,7 +98,3 @@ export const useProjectsStore = defineStore('projects', () => {
     reset,
   }
 })
-
-function messageOf(e: unknown): string {
-  return e instanceof Error ? e.message : String(e)
-}

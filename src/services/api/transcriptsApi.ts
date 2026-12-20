@@ -1,9 +1,9 @@
 // Talks to our own API under /api (see ADR 0005). The shapes mirror
 // server/src/transcripts/dto.ts.
 
-import { request } from './apiClient'
+import { ApiError, request } from './apiClient'
 
-export { ApiError } from './apiClient'
+export { ApiError }
 
 export interface TranscriptSummary {
   id: string
@@ -35,6 +35,43 @@ export interface SpeakerLabel {
   label: string
 }
 
+/** The input of an upload: the file name and its text. */
+export interface UploadInput {
+  filename: string
+  text: string
+}
+
+/** A transcript that is already stored, as named by a 409. */
+export interface ExistingTranscript {
+  id: string
+  title: string
+}
+
+/** The 409 answer to an upload of text the Project already holds. */
+export class DuplicateTranscriptError extends ApiError {
+  readonly existing: ExistingTranscript
+
+  constructor(message: string, existing: ExistingTranscript, body: unknown) {
+    super(409, message, body)
+    this.existing = existing
+  }
+}
+
+/** The existing transcript a duplicate error names, or null for any other error. */
+export function existingOf(e: unknown): ExistingTranscript | null {
+  return e instanceof ApiError && e.status === 409 ? narrowExisting(e) : null
+}
+
+/** Reads `existing: {id, title}` off an object (the error body, or the error itself). */
+function narrowExisting(body: unknown): ExistingTranscript | null {
+  if (typeof body !== 'object' || body === null || !('existing' in body)) return null
+  const x = body.existing
+  if (typeof x === 'object' && x !== null && 'id' in x && 'title' in x && typeof x.id === 'string' && typeof x.title === 'string') {
+    return { id: x.id, title: x.title }
+  }
+  return null
+}
+
 export interface UploadResult {
   transcript: Transcript
   speakers: SpeakerLabel[]
@@ -59,11 +96,17 @@ export async function getTranscript(projectId: string, transcriptId: string): Pr
  */
 export async function uploadTranscript(
   projectId: string,
-  input: { filename: string; text: string },
+  input: UploadInput,
 ): Promise<UploadResult> {
-  return request<UploadResult>(base(projectId), {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ filename: input.filename, text: input.text }),
-  })
+  try {
+    return await request<UploadResult>(base(projectId), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ filename: input.filename, text: input.text }),
+    })
+  } catch (e) {
+    const existing = e instanceof ApiError && e.status === 409 ? narrowExisting(e.body) : null
+    if (e instanceof ApiError && existing) throw new DuplicateTranscriptError(e.message, existing, e.body)
+    throw e
+  }
 }

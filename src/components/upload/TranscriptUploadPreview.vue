@@ -48,7 +48,7 @@ function confirm(): void {
       <button class="upload-preview__confirm" type="button" data-testid="confirm-upload" :disabled="busy" @click="confirm">
         {{ busy ? 'Uploading…' : 'Upload' }}
       </button>
-      <button class="upload-preview__cancel" type="button" data-testid="cancel-upload" @click="emit('cancel')">Cancel</button>
+      <button class="upload-preview__cancel" type="button" data-testid="cancel-upload" :disabled="busy" @click="emit('cancel')">Cancel</button>
     </div>
   </section>
 </template>
@@ -136,5 +136,10 @@ function confirm(): void {
 .upload-preview__cancel {
   border: 1px solid var(--color-border);
   color: var(--color-text-muted);
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
 }
 </style>

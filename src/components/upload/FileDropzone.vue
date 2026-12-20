@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 
+const props = defineProps<{ disabled?: boolean }>()
+
 const emit = defineEmits<{
   (e: 'files-selected', files: File[]): void
   /** Files were chosen or dropped, but none was a .txt file. */
@@ -14,13 +16,15 @@ const fileInputEl = ref<HTMLInputElement | null>(null)
 
 function onDrop(e: DragEvent): void {
   isDragging.value = false
+  if (props.disabled) return
   select(Array.from(e.dataTransfer?.files ?? []))
 }
 
-function onDragEnter(): void { isDragging.value = true  }
+function onDragEnter(): void { if (!props.disabled) isDragging.value = true }
 function onDragLeave(): void { isDragging.value = false }
 
 function openBrowser(): void {
+  if (props.disabled) return
   fileInputEl.value?.click()
 }
 
@@ -46,7 +50,8 @@ function isTextFile(file: File): boolean {
 <template>
   <div
     class="dropzone"
-    :class="{ 'dropzone--active': isDragging }"
+    :class="{ 'dropzone--active': isDragging, 'dropzone--disabled': disabled }"
+    :aria-disabled="disabled || undefined"
     role="region"
     aria-label="Transcript drop zone"
     @dragenter.prevent="onDragEnter"
@@ -60,6 +65,7 @@ function isTextFile(file: File): boolean {
       class="dropzone__input"
       type="file"
       :accept="ACCEPTED_TYPES"
+      :disabled="disabled"
       aria-hidden="true"
       tabindex="-1"
       @change="onInputChange"
@@ -86,11 +92,12 @@ function isTextFile(file: File): boolean {
       <p class="dropzone__title">
         {{ isDragging ? 'Release to upload' : 'Drop a transcript here' }}
       </p>
-      <p class="dropzone__subtitle">MP4 · MOV · WAV · MP3 · M4A · WebM</p>
+      <p class="dropzone__subtitle">Plain text (.txt), up to 1 MB</p>
 
       <button
         class="dropzone__browse-btn"
         type="button"
+        :disabled="disabled"
         @click="openBrowser"
       >
         Browse files
@@ -112,6 +119,10 @@ function isTextFile(file: File): boolean {
   transition:
     border-color var(--duration-base) var(--ease-out),
     background   var(--duration-base) var(--ease-out);
+
+  &.dropzone--disabled {
+    opacity: 0.6;
+  }
 
   &.dropzone--active {
     border-color: var(--color-accent);

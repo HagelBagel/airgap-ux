@@ -5,7 +5,10 @@ import { useResearchStore, MOCK_MODE } from '../stores/useResearchStore'
 import { useProjectsStore } from '../stores/useProjectsStore'
 import { useTranscriptsStore } from '../stores/useTranscriptsStore'
 import { MAX_TEXT_BYTES } from '../services/api/transcriptsApi'
+import type { UploadInput } from '../services/api/transcriptsApi'
+import { messageOf } from '../services/api/messageOf'
 import type { SpeakerSegment } from '../domain/types'
+import { UNKNOWN_SPEAKER } from '../domain/transcript/parsePlainTextTranscript'
 import { MOCK_SEGMENTS } from '../services/ai/mockData'
 import ResearchWorkbench from '../components/ResearchWorkbench.vue'
 import ProcessingStatus from '../components/ProcessingStatus.vue'
@@ -42,7 +45,7 @@ async function openFromList(id: string, refresh = false): Promise<void> {
 }
 
 /** The file chosen but not yet sent. The text is personal data: memory only. */
-const pending = ref<{ filename: string; text: string } | null>(null)
+const pending = ref<UploadInput | null>(null)
 const fileNotice = ref<string | null>(null)
 // Bumped when the Project changes, so a file read that finishes late is dropped.
 let fileToken = 0
@@ -74,28 +77,44 @@ const hasResults = computed(() =>
 /** Set when a run is refused because another analysis is still running. */
 const refusal = ref<string | null>(null)
 
-// In Mock Mode the sample transcript keeps the analysis UI usable without an upload.
-async function analyzeSampleTranscript(): Promise<void> {
+/** Runs the analysis; a refused run (another one is active) is shown instead of thrown. */
+async function runAnalysis(segments: SpeakerSegment[]): Promise<void> {
   if (!project.value) return
   refusal.value = null
   try {
-    await store.analyzeSegments(MOCK_SEGMENTS, project.value.name)
+    await store.analyzeSegments(segments, project.value.name)
   } catch (e) {
-    refusal.value = e instanceof Error ? e.message : String(e)
+    refusal.value = messageOf(e)
   }
 }
 
-function reset(): void {
+// In Mock Mode the sample transcript keeps the analysis UI usable without an upload.
+function analyzeSampleTranscript(): Promise<void> {
+  return runAnalysis(MOCK_SEGMENTS)
+}
+
+const uploading = computed(() => transcripts.uploadStatus === 'uploading')
+
+/** "Try again" after a failed analysis: clears the analysis only. */
+function resetAnalysis(): void {
   refusal.value = null
+  store.resetProject()
+}
+
+/** "Start over": the analysis, the chosen file, a file being read and the upload outcome. */
+function reset(): void {
+  if (uploading.value) return
+  fileToken++
   pending.value = null
   fileNotice.value = null
   transcripts.clearUpload()
-  store.resetProject()
+  resetAnalysis()
 }
 
 // -- Transcript upload ---------------------------------------------------------
 
 async function onFilesSelected(files: File[]): Promise<void> {
+  if (uploading.value) return
   const token = ++fileToken
   const file = files[0]
   if (!file) return
@@ -106,13 +125,20 @@ async function onFilesSelected(files: File[]): Promise<void> {
     fileNotice.value = `${file.name} is larger than 1 MB, which is the limit for one transcript.`
     return
   }
+  let bytes: ArrayBuffer
   try {
-    const text = await file.text()
-    if (token !== fileToken) return
-    pending.value = { filename: file.name, text }
+    bytes = await file.arrayBuffer()
   } catch {
     if (token !== fileToken) return
     fileNotice.value = `Could not read ${file.name}.`
+    return
+  }
+  if (token !== fileToken) return
+  try {
+    // Strict: a Windows-1252 file would otherwise turn its names into U+FFFD. A byte order mark is stripped.
+    pending.value = { filename: file.name, text: new TextDecoder('utf-8', { fatal: true }).decode(bytes) }
+  } catch {
+    fileNotice.value = `${file.name} is not valid UTF-8. Save the file as UTF-8 and choose it again.`
   }
 }
 
@@ -126,13 +152,14 @@ async function confirmUpload(): Promise<void> {
   const file = pending.value
   const projectId = props.id
   if (!file || transcripts.uploadStatus === 'uploading') return
-  await transcripts.upload(projectId, { filename: file.filename, text: file.text })
+  await transcripts.upload(projectId, file)
   if (projectId !== props.id) return
   // Keep the preview on an error so the researcher can try again.
   if (transcripts.uploadStatus === 'done' || transcripts.uploadStatus === 'duplicate') pending.value = null
 }
 
 function cancelUpload(): void {
+  if (uploading.value) return
   fileToken++
   pending.value = null
   fileNotice.value = null
@@ -145,21 +172,10 @@ async function chooseTranscript(id: string): Promise<void> {
 }
 
 // Segments before the first speaker have no label; analysis still needs an id.
-const UNLABELLED = 'Unlabelled'
-
-async function analyzeSelected(): Promise<void> {
+function analyzeSelected(): Promise<void> {
   const transcript = transcripts.selected
-  if (!project.value || !transcript) return
-  refusal.value = null
-  const segments: SpeakerSegment[] = transcript.segments.map((s) => ({
-    speakerId: s.speakerLabel ?? UNLABELLED,
-    text: s.text,
-  }))
-  try {
-    await store.analyzeSegments(segments, project.value.name)
-  } catch (e) {
-    refusal.value = e instanceof Error ? e.message : String(e)
-  }
+  if (!transcript) return Promise.resolve()
+  return runAnalysis(transcript.segments.map((s) => ({ speakerId: s.speakerLabel ?? UNKNOWN_SPEAKER, text: s.text })))
 }
 
 </script>
@@ -172,6 +188,7 @@ async function analyzeSelected(): Promise<void> {
         v-if="isOpen && store.currentProject"
         class="dashboard__reset-btn"
         type="button"
+        :disabled="uploading"
         @click="reset"
       >
         ↺ Start over
@@ -215,7 +232,7 @@ async function analyzeSelected(): Promise<void> {
         <section class="dashboard__section" aria-labelledby="transcripts-title">
           <h2 id="transcripts-title" class="dashboard__section-title">Transcripts</h2>
 
-          <FileDropzone @files-selected="onFilesSelected" @files-rejected="onFilesRejected" />
+          <FileDropzone :disabled="uploading" @files-selected="onFilesSelected" @files-rejected="onFilesRejected" />
 
           <p v-if="fileNotice" class="dashboard__error-text" role="alert">{{ fileNotice }}</p>
 
@@ -228,8 +245,11 @@ async function analyzeSelected(): Promise<void> {
             @cancel="cancelUpload"
           />
 
+          <!-- One live region, always in the DOM, so changes are announced. -->
           <div role="status" aria-live="polite">
-            <p v-if="transcripts.uploadStatus === 'uploading'">Uploading…</p>
+            <p v-if="uploading">Uploading…</p>
+            <p v-if="transcripts.listStatus === 'loading'">Loading transcripts…</p>
+            <p v-if="transcripts.selectStatus === 'loading'">Loading transcript…</p>
           </div>
           <p v-if="transcripts.uploadStatus === 'error'" class="dashboard__error-text" role="alert">
             Upload failed: {{ transcripts.error }}
@@ -243,8 +263,7 @@ async function analyzeSelected(): Promise<void> {
             @dismiss="transcripts.clearUpload()"
           />
 
-          <p v-if="transcripts.listStatus === 'loading'" role="status">Loading transcripts…</p>
-          <div v-else-if="transcripts.listStatus === 'error'" class="dashboard__error" role="alert">
+          <div v-if="transcripts.listStatus === 'error'" class="dashboard__error" role="alert">
             <p class="dashboard__error-text">Could not load the transcripts: {{ transcripts.listError }}</p>
             <button class="dashboard__error-retry" type="button" @click="transcripts.load(props.id)">Try again</button>
           </div>
@@ -264,8 +283,7 @@ async function analyzeSelected(): Promise<void> {
           </ul>
           <p v-else-if="transcripts.listStatus === 'ready'" class="dashboard__hint">No transcripts yet. Upload a .txt file to start.</p>
 
-          <p v-if="transcripts.selectStatus === 'loading'" role="status">Loading transcript…</p>
-          <p v-else-if="transcripts.selectStatus === 'error'" class="dashboard__error-text" role="alert">
+          <p v-if="transcripts.selectStatus === 'error'" class="dashboard__error-text" role="alert">
             Could not load the transcript: {{ transcripts.selectError }}
           </p>
           <div v-else-if="transcripts.selected" class="dashboard__selected">
@@ -279,6 +297,9 @@ async function analyzeSelected(): Promise<void> {
             >
               Analyse this transcript
             </button>
+            <p v-if="!isIdle" class="dashboard__hint" data-testid="analyze-hint">
+              An analysis is running or done. Use Start over to analyse again.
+            </p>
           </div>
 
           <button
@@ -300,7 +321,7 @@ async function analyzeSelected(): Promise<void> {
               <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-8-5a.75.75 0 01.75.75v4.5a.75.75 0 01-1.5 0v-4.5A.75.75 0 0110 5zm0 10a1 1 0 100-2 1 1 0 000 2z" clip-rule="evenodd"/>
             </svg>
             <p class="dashboard__error-text">{{ store.error }}</p>
-            <button class="dashboard__error-retry" type="button" @click="reset">
+            <button class="dashboard__error-retry" type="button" @click="resetAnalysis">
               Try again
             </button>
           </div>
@@ -320,7 +341,7 @@ async function analyzeSelected(): Promise<void> {
           <div class="dashboard__empty">
             <p>No outcomes could be extracted from this transcript.</p>
             <p class="dashboard__empty-hint">Try a longer interview, or check the transcript in the store.</p>
-            <button class="dashboard__reset-btn" type="button" @click="reset">
+            <button class="dashboard__reset-btn" type="button" :disabled="uploading" @click="reset">
               Start over
             </button>
           </div>
