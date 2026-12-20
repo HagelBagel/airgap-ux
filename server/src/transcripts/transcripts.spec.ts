@@ -169,6 +169,21 @@ describe('POST /api/projects/:id/transcripts', () => {
     }
   })
 
+  it('stores no name from prefixes in files with lone \\r line breaks, U+2028 or a decomposed accent', async () => {
+    const { app, asMe, projectId } = await setup()
+    const text = 'Zelda: one\rYoyo: two\u2028more\rJose\u0301: three\nJos\u00e9: four'
+
+    const body = await uploadOk(app, asMe, projectId, { filename: 'odd.txt', text })
+
+    expect(body.speakers.map((x) => x.label)).toEqual(['P1', 'P2', 'P3'])
+    const { rows } = await db().query<{ raw_text: string }>('SELECT raw_text FROM transcripts WHERE id = $1', [
+      body.transcript.id,
+    ])
+    const stored = JSON.stringify([rows[0]!.raw_text, body.transcript.segments])
+    expect(stored).not.toMatch(/Zelda|Yoyo|Jose|Jos\u00e9/)
+    expect(rows[0]!.raw_text).toBe('P1: one\rP2: two\u2028more\rP3: three\nP3: four')
+  })
+
   it('gives every upload new Participants with labels that stay unique in the Project', async () => {
     const { app, asMe, projectId } = await setup()
     await uploadOk(app, asMe, projectId, { filename: 'one.txt', text: 'Ana: One.\nBen: Two.' })

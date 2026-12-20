@@ -35,3 +35,25 @@ describe('speakerPrefix', () => {
     expect(text.slice(located[2]!.startChar, located[2]!.endChar)).toBe('three')
   })
 })
+
+describe('speakerPrefix: line breaks and Unicode forms', () => {
+  it('treats a lone \\r as a line break and keeps the original line endings', () => {
+    const text = 'Ana: hi\rBen: yo\r\nCleo:\rplain'
+    expect(detectSpeakers(text).map((s) => s.name)).toEqual(['Ana', 'Ben', 'Cleo'])
+    expect(replaceSpeakerPrefixes(text, (name) => `<${name}>`)).toBe('<Ana>: hi\r<Ben>: yo\r\n<Cleo>:\rplain')
+  })
+
+  it('still recognises the prefix when the line contains U+2028 or U+2029', () => {
+    for (const sep of ['\u2028', '\u2029']) {
+      const text = `Ana: hi${sep}there`
+      expect(detectSpeakers(text).map((s) => s.name)).toEqual(['Ana'])
+      expect(replaceSpeakerPrefixes(text, () => 'P1')).toBe(`P1: hi${sep}there`)
+    }
+  })
+
+  it('recognises a name with a decomposed accent as the same speaker as the precomposed one', () => {
+    const text = 'Jose\u0301: hi\nJos\u00e9: yo'
+    expect(detectSpeakers(text)).toHaveLength(1)
+    expect(replaceSpeakerPrefixes(text, () => 'P1')).toBe('P1: hi\nP1: yo')
+  })
+})
