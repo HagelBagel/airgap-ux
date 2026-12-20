@@ -2,15 +2,14 @@ import { describe, expect, it } from 'vitest'
 import { createApp } from '../app.ts'
 import { createSession, validateSession } from './sessions.ts'
 import { createUserWithPassword } from './users.ts'
-import { insertUser, useTestTransaction } from '../test/testDb.ts'
+import { useTestTransaction } from '../test/testDb.ts'
 
 const { db } = useTestTransaction()
 
 async function setup() {
-  const devUser = await insertUser(db(), 'dev@example.test')
   const me = await createUserWithPassword(db(), 'me@example.test', 'correct horse battery')
   const { token } = await createSession(db(), me)
-  const app = createApp({ db: db(), devUserId: devUser })
+  const app = createApp({ db: db() })
   return { app, me, token }
 }
 

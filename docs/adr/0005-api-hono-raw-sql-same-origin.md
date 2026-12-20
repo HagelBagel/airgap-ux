@@ -26,7 +26,7 @@ What the API needs from a framework is small: routing, JSON in and out, error ha
 ## Consequences
 
 - Two processes in development: `npm run dev` at the root (Vite) and `npm run dev` in `server/` (API on `127.0.0.1:3001`).
-- Every query must be scoped by the current User (`owner_id`). Until sign-in exists the current User comes from `DEV_USER_ID`, and the API refuses to start if `DEV_USER_ID` is set with `NODE_ENV=production`.
+- Every query must be scoped by the current User (`owner_id`). Until sign-in exists the current User comes from `DEV_USER_ID`, and the API refuses to start if `DEV_USER_ID` is set with `NODE_ENV=production`. *(2026-12-19: superseded by [0006](0006-sign-in-email-password-db-sessions.md); `DEV_USER_ID` is gone and the User comes from the session.)*
 - Row types in TypeScript can drift from the schema without a compile error. API tests against `airgap_test` are the guard, so every endpoint gets one.
 - Validation is written by hand for now (see `parseProjectName`), mirrored by `CHECK` constraints in the database. If request bodies grow, a schema library can be added in front of the routes without changing the SQL layer.
 - Production hosting must serve the app and `/api` from one origin. The provider is still open (0001).

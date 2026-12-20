@@ -13,7 +13,7 @@
 - [ ] Choose EU host for API + Postgres
 - [x] Scaffold own API with SQL migrations (dbmate migrations in HFP-003; `server/` with Hono + `pg` in HFP-005, ADR 0005)
 - [x] Remove vault flow (HomeView, VaultSelector, requiresVault); `/` opens the dashboard. Code archived at tag `archive/vault-flow` (HFP-004, #22)
-- [ ] Project list backed by the API (HFP-005), then sign-in
+- [x] Project list backed by the API (HFP-005), then sign-in
   - [x] Server plumbing, app UI, tests, ADR 0005 draft (Claude, 2026-11-06)
   - [x] Owner: write the three SQL statements in `server/src/projects/queries.ts` (list, create, delete; each scoped by `owner_id`, placeholders described in the comments)
   - [x] Owner: write `db/seed.sql` inserting the dev User with id `00000000-0000-4000-8000-000000000001` (= `DEV_USER_ID` in `.env`), optionally a sample Project. Make it safe to run twice (e.g. `ON CONFLICT DO NOTHING`)
@@ -34,7 +34,7 @@
 - [x] Enforce same-project links in the schema with `project_id` on child tables and composite foreign keys (HFP-006, decided 2026-11-10, ADR 0004 consequences). Migration `20261110133029_project_scoped_foreign_keys.sql`; verified that all nine cross-project links are rejected
 - [x] Deleting a User or Project fails once a Participant has Segments (done 2026-12-19 in HFP-008, #31; found 2026-11-10 in HFP-006; also true before that migration). The delete cascades to `participants`, but `segments.participant_id` is `NO ACTION` and Postgres checks it before the cascade through `transcripts` has removed the segments. ADR 0004 says this case is "resolved within the same delete", which is not true today. Likely fix: make that FK `DEFERRABLE INITIALLY DEFERRED`, so it is checked at commit (a lone participant delete is still blocked). Add a test that deletes a Project with a spoken segment
 - [ ] When writes for transcripts, segments, excerpts, ratings and links are added: the API passes the Project's `project_id` on every insert (after checking the user owns that Project)
-- [ ] Sign-in (HFP-025, #48; ADR 0006). Agreed 2026-12-02: done in two parts, so the app keeps working while sign-in is built
+- [x] Sign-in (HFP-025, #48; ADR 0006; done 2026-12-19, open follow-ups below). Agreed 2026-12-02: done in two parts, so the app keeps working while sign-in is built
   - [x] Part 1: session middleware reads `__Host-session`; no cookie or an invalid token → dev User (temporary) (2026-12-03)
   - [x] Wire the middleware into the routes (Option B: routes read `c.get('userId')`, `currentUserId` leaves `ProjectRoutesDeps`) (2026-12-11)
   - [x] Sign-in route `/api/auth/sign-in` sets the cookie (ADR 0006); argon2id via the `argon2` package (owner, 2026-12-11); `npm run user:create`; dummy-hash timing, in-memory rate limit and the `csrf` Origin check from ADR 0006 go here (2026-12-11)
@@ -43,8 +43,9 @@
   - [x] Sign-out deletes the session row; `GET /api/auth/me`. `/me` lives outside `/projects/*`, so it needs its own `app.use` for the session middleware (2026-12-11)
   - [x] App: sign-in screen, router guard via `/me`, any 401 sends the user to sign-in, sign-out button (2026-12-11)
   - [ ] App: a signed-in user who opens `/sign-in` is sent on to the project list; found 2026-12-11 in the slice 4 review
-  - [ ] Part 2: no valid session → 401; remove `DEV_USER_ID` (`config.ts` and its tests, `.env`/`.env.example`, seed)
-- [ ] Restyle `server/src/auth/sessionMiddleware.ts` to the `server/` style (single quotes, no semicolons, no trailing space on the `c.set` line); found 2026-12-11 in HFP-025 review
+  - [x] Part 2: no valid session → 401; remove `DEV_USER_ID` (`config.ts` and its tests, `.env`/`.env.example`, seed) (2026-12-19)
+  - [ ] Operator scripts promised in ADR 0006 but not built: reset a User's password (which also ends all of that User's sessions) and delete an account. Found 2026-12-19 in the slice 5 review
+- [x] Restyle `server/src/auth/sessionMiddleware.ts` to the `server/` style (single quotes, no semicolons, no trailing space on the `c.set` line); found 2026-12-11 in HFP-025 review
 - [x] Update notes/project-brief.md to the new scope (HFP-021, #44)
 - [ ] Support transcript formats beyond plain text (ADR 0001: "other formats later"; HFP-021 brief)
 - [ ] Delete dead code `src/components/power-meter/PowerMeter.vue` (nothing imports it; the power meter is dropped, see `notes/project-brief.md`)

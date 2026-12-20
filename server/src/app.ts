@@ -9,24 +9,23 @@ import { originCheck } from './http/originCheck.ts'
 
 export interface AppDeps {
   db: Db
-  devUserId: string
 }
 
 /**
  * Builds the API without starting a server, so tests can call
  * `app.request(...)` directly with a database connection they control.
  */
-export function createApp({ db, devUserId }: AppDeps): Hono {
+export function createApp({ db }: AppDeps): Hono {
   const app = new Hono().basePath('/api')
 
   app.use('*', originCheck())
   app.route('/auth', signInRoutes({ db }))
 
   app.route('/auth', signOutRoutes({ db }))
-  app.use('/auth/me', sessionMiddleware({ db, devUserId }))
+  app.use('/auth/me', sessionMiddleware({ db }))
   app.route('/auth', meRoutes({ db }))
 
-  app.use('/projects/*', sessionMiddleware({ db, devUserId }))
+  app.use('/projects/*', sessionMiddleware({ db }))
   app.route('/projects', projectRoutes({ db }))
 
   app.onError((error, c) => {
