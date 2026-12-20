@@ -902,3 +902,21 @@ CSS correctly code-split: `ResearchDashboard-*.css` (11.5 kB) emitted separately
 ### Next steps
 - After merging: remove `DEV_USER_ID` from your local `.env` and run `npm run seed` in `server/`.
 - HFP-010 (#33) and HFP-012 (#35).
+
+## 2026-12-19 - HFP-010: participant names in transcript text (#33)
+
+### Files changed
+- `docs/adr/0004-data-model.md`: amended with "Names in uploaded text", including the personal data that remains and how it is deleted. Corrections to the sync section of ADR 0001.
+- `GLOSSARY.md`: Transcript, Segment and Participant.
+- `.github/generated-issues/HFP-011.md` and issue #34: acceptance criteria for the decision.
+- `notes/migrations-summary.md`: the decision is no longer open.
+
+### Key decisions (owner)
+- The server replaces recognised speaker prefixes (`Ana:` → `P1:`) before storing. `content_hash` is of the text before replacement.
+- Names said inside the text, in file names and in titles stay; the upload screen warns about it, lists the detected speakers and lets the researcher cancel.
+- Every speaker in every file gets a new Participant, also in a new version. The interviewer starts as `participant`.
+- The server returns the list of names and labels (Ana → P1) once, in the upload response, and doesn't store it (decided 2026-12-20). The preview can't show the labels, because the server assigns them later.
+- Built through the agent pipeline: A2, A3, one fix round (P1-P6, S1-S9), and a second one on 2026-12-20 for the open findings. Skipped: P7, S10. What is still open is in the PR.
+
+### Next steps
+- HFP-011 (#34) once #33 is merged.
