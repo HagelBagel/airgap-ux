@@ -9,7 +9,7 @@
 - [x] Choose migration tool (suggested: dbmate) and local Postgres setup (suggested: Docker `postgres:17`)
 - [x] Write Postgres migrations from ADR 0004 (owner writes these by hand; Claude reviews)
 - [ ] Rework `FileDropzone` (still audio/video only, currently unused) for transcript upload and wire it into the dashboard
-- [ ] Introduce `AnalysisProvider` interface around the in-browser worker (ADR 0003)
+- [x] Introduce `AnalysisProvider` interface around the in-browser worker (ADR 0003) (HFP-012, #35)
 - [ ] Choose EU host for API + Postgres
 - [x] Scaffold own API with SQL migrations (dbmate migrations in HFP-003; `server/` with Hono + `pg` in HFP-005, ADR 0005)
 - [x] Remove vault flow (HomeView, VaultSelector, requiresVault); `/` opens the dashboard. Code archived at tag `archive/vault-flow` (HFP-004, #22)
@@ -99,7 +99,7 @@ Calling `analyzeSegments` again before `MODELS_READY` arrives (`src/stores/useRe
 
 Mock mode hides it. It isn't reachable from the UI today (the sample button is only shown while `processingStage` is `idle`), but it will be once transcript upload exists.
 
-- [ ] Decide what a second call while analysis is in flight should do: ignore it, queue it, or cancel the first run. Decide this as part of the `AnalysisProvider` interface (ADR 0003) rather than patching the store
+- [x] Decide what a second call while analysis is in flight should do: it is refused with an "already running" error and the first run continues (HFP-012, #35, ADR 0003)
 - [ ] Track model loading separately from "ready" (e.g. a `loading | ready` state, or one shared load promise) so `LOAD_MODELS` is sent at most once per worker
 - [ ] Add a store test: two `analyzeSegments` calls before `MODELS_READY` → exactly one `LOAD_MODELS` posted, and a defined outcome for both sets of segments
 

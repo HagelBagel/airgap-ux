@@ -63,6 +63,7 @@ Known simplifications, taken on purpose. Fixed in the refactor pass of the block
 - **"Card created" announcement is cleared and set again within one task.** `ResearchWorkbench.vue` clears the live region and refills it on `nextTick`. Some screen reader and browser pairs may merge that and stay silent on the second card. Check with NVDA; if it's silent, use a short `setTimeout` or alternate the message. (HFP-022, 10 Dec)
 
 ## Testing (8 Feb – 7 Mar)
+- **Two worker-provider paths are untested.** `workerAnalysisProvider.ts`: a `postMessage` that throws when the transcript is sent after `MODELS_READY` (only the throw on `LOAD_MODELS` is tested), and an `ERROR` message keeping the loaded worker for the next run. (HFP-012, 20 Dec)
 - **`useProjectsStore.reset()` clearing `inFlight` is untested.** Without it, a `load()` started after a reset, while the old request is still pending, would join the stale promise and load nothing. (HFP-025, 11 Dec)
 - **Workbench colours checked by numbers, not by eye.** HFP-023 contrast ratios were computed from the token hex values; nobody has looked at the new green button, highlight fill and underline in a browser. (HFP-023, 10 Dec)
 - **Keyboard "Create Card" has gaps in its tests.** `ResearchWorkbench.keyboard.spec.ts` mocks `getSelection` (jsdom has no real selection or Tab order). Untested: limiting the card text to the paragraph on the mouse path, mouse-created cards not moving focus, Tab out of the menu closing it, a null `relatedTarget` on focusout being ignored, and real screen-reader output. (HFP-022, 10 Dec)

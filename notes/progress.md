@@ -902,3 +902,21 @@ CSS correctly code-split: `ResearchDashboard-*.css` (11.5 kB) emitted separately
 ### Next steps
 - After merging: remove `DEV_USER_ID` from your local `.env` and run `npm run seed` in `server/`.
 - HFP-010 (#33) and HFP-012 (#35).
+
+## 2026-12-20 - HFP-012: AnalysisProvider interface (#35)
+
+### Files changed
+- `src/services/ai/analysisProvider.ts` (new): the interface, `analyze(segments, onProgress)` and `cancel()`.
+- `src/services/ai/workerAnalysisProvider.ts` (new): the in-browser worker behind it; the only code that creates the worker.
+- `src/stores/useResearchStore.ts`: calls the provider instead of the worker. Tests swap in a fake with `setAnalysisProviderFactory`.
+- `src/views/ResearchDashboard.vue`: shows a message when a run is refused; cleared on reset and on Project switch.
+- ADR 0003 (amendment), `CLAUDE.md` (architecture), `docs/shortcuts.md`.
+
+### Key decisions
+- One run at a time: a second call is refused and the first run continues. Reset, Project switch and sign-out cancel the run.
+- A crashed worker is thrown away and the next run starts a fresh one. An `ERROR` message keeps the worker, so the model isn't loaded again.
+- Evidence has no segment IDs yet; that is HFP-014 (#37).
+- Built through the agent pipeline: A1, A2, A3, one fix round (P1-P3, S1-S3, S5). Skipped: P4, S4, S6, S7. Open findings are in the PR.
+
+### Next steps
+- HFP-013 (#36): check what is left of it, since a second call is now refused.
