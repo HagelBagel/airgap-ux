@@ -28,6 +28,7 @@ async function openFromList(id: string, refresh = false): Promise<void> {
   // Ignore a lookup that finished after the route moved on to another id.
   if (!found || id !== props.id) return
   // Opening a different Project discards the in-memory analysis.
+  refusal.value = null
   store.openProject(found)
   openedId.value = id
 }
@@ -43,11 +44,11 @@ const hasResults = computed(() =>
 
 // ── Actions ───────────────────────────────────────────────────────────────────
 
-// Transcript import is not built yet (see ADR 0002); in Mock Mode the sample
-// transcript keeps the analysis UI usable in the meantime.
 /** Set when a run is refused because another analysis is still running. */
 const refusal = ref<string | null>(null)
 
+// Transcript import is not built yet (see ADR 0002); in Mock Mode the sample
+// transcript keeps the analysis UI usable in the meantime.
 async function analyzeSampleTranscript(): Promise<void> {
   if (!project.value) return
   refusal.value = null
@@ -59,6 +60,7 @@ async function analyzeSampleTranscript(): Promise<void> {
 }
 
 function reset(): void {
+  refusal.value = null
   store.resetProject()
 }
 

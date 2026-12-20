@@ -29,24 +29,36 @@ export class WorkerAnalysisProvider implements AnalysisProvider {
     }
     return new Promise<AnalysisResult>((resolve, reject) => {
       this.run = { segments, onProgress, resolve, reject };
-      this.ensureWorker();
-      if (this.modelsReady) {
-        // Models already warmed up (e.g. second transcript in a session).
-        this.post({ type: 'RUN_JTBD_ANALYSIS', payload: { segments, mockMode: MOCK_MODE } });
-      } else {
-        // RUN_JTBD_ANALYSIS is sent when MODELS_READY arrives.
-        this.post({ type: 'LOAD_MODELS', payload: { mockMode: MOCK_MODE } });
+      try {
+        this.ensureWorker();
+        if (this.modelsReady) {
+          // Models already warmed up (e.g. second transcript in a session).
+          this.postAnalysis(segments);
+        } else {
+          // RUN_JTBD_ANALYSIS is sent when MODELS_READY arrives.
+          this.post({ type: 'LOAD_MODELS', payload: { mockMode: MOCK_MODE } });
+        }
+      } catch (e) {
+        this.teardown(e instanceof Error ? e : new Error(String(e)));
       }
     });
   }
 
   cancel(): void {
+    this.teardown(new Error('Analysis cancelled'));
+  }
+
+  /**
+   * Terminate and discard the worker (and the warm-up state that belongs to
+   * it), then release the active run, if any, by rejecting it with `error`.
+   */
+  private teardown(error: Error): void {
     this.worker?.terminate();
     this.worker = null;
     this.modelsReady = false;
     const run = this.run;
     this.run = null;
-    run?.reject(new Error('Analysis cancelled'));
+    run?.reject(error);
   }
 
   /** Create the worker exactly once. */
@@ -56,13 +68,22 @@ export class WorkerAnalysisProvider implements AnalysisProvider {
       new URL('../../workers/ai.worker.ts', import.meta.url),
       { type: 'module' },
     );
-    worker.onmessage = (event: MessageEvent<WorkerOutMessage>) => this.handle(event.data);
-    worker.onerror = (e: ErrorEvent) => this.fail(e.message);
     this.worker = worker;
+    // Ignore anything from a worker that is no longer the current one.
+    worker.onmessage = (event: MessageEvent<WorkerOutMessage>) => {
+      if (this.worker === worker) this.handle(event.data);
+    };
+    worker.onerror = (e: ErrorEvent) => {
+      if (this.worker === worker) this.teardown(new Error(e.message));
+    };
   }
 
   private post(msg: WorkerInMessage): void {
     this.worker?.postMessage(msg);
+  }
+
+  private postAnalysis(segments: SpeakerSegment[]): void {
+    this.post({ type: 'RUN_JTBD_ANALYSIS', payload: { segments, mockMode: MOCK_MODE } });
   }
 
   private handle(msg: WorkerOutMessage): void {
@@ -80,7 +101,11 @@ export class WorkerAnalysisProvider implements AnalysisProvider {
 
       case 'MODELS_READY':
         this.modelsReady = true;
-        this.post({ type: 'RUN_JTBD_ANALYSIS', payload: { segments: run.segments, mockMode: MOCK_MODE } });
+        try {
+          this.postAnalysis(run.segments);
+        } catch (e) {
+          this.teardown(e instanceof Error ? e : new Error(String(e)));
+        }
         break;
 
       case 'ANALYSIS_COMPLETE':

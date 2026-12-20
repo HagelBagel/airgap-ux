@@ -23,8 +23,10 @@ export interface AnalysisResult {
  * with an "already running" error and the first run is not affected.
  *
  * `cancel()` stops the current run, if any, and rejects its promise with a
- * "cancelled" error. It does nothing when no run is active. After a cancel,
- * `analyze` can be called again.
+ * "cancelled" error. With no run active there is nothing to reject, but an
+ * implementation may still release resources (the worker implementation
+ * terminates its worker and unloads the model). After a cancel, `analyze` can
+ * be called again.
  */
 export interface AnalysisProvider {
   analyze(

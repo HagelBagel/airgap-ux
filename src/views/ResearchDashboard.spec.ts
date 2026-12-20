@@ -11,6 +11,12 @@ vi.mock('../services/api/projectsApi', async (importOriginal) => ({
   listProjects: vi.fn(),
 }))
 
+// The "Analyse sample transcript" button only exists in Mock Mode.
+vi.mock('../featureFlags', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../featureFlags')>()),
+  MOCK_MODE: true,
+}))
+
 const onboarding = { id: 'p1', name: 'Onboarding', createdAt: '2026-11-06T09:30:00.000Z' }
 const pilot = { id: 'p2', name: 'Pilot', createdAt: '2026-11-06T10:00:00.000Z' }
 
@@ -82,6 +88,20 @@ describe('ResearchDashboard', () => {
 
     expect(openProject).toHaveBeenLastCalledWith(pilot)
     expect(wrapper.find('.dashboard__title').text()).toBe('Pilot')
+  })
+
+  it('clears a refusal message when the route switches to another Project', async () => {
+    const research = useResearchStore()
+    vi.spyOn(research, 'analyzeSegments').mockRejectedValue(new Error('An analysis is already running.'))
+    const { wrapper, router } = await mountAt('/projects/p1')
+
+    await wrapper.find('.dashboard__import-btn').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[role="alert"]').text()).toBe('An analysis is already running.')
+
+    await router.push('/projects/p2')
+    await flushPromises()
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
   })
 
   it('shows "Project not found" for an unknown id', async () => {
