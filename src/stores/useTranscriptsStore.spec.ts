@@ -36,7 +36,7 @@ describe('useTranscriptsStore', () => {
   })
 
   it('is pending while uploading, then keeps the speaker list and adds the transcript', async () => {
-    let finish!: (v: transcriptsApi.UploadResult) => void
+    let finish!: (_v: transcriptsApi.UploadResult) => void
     vi.mocked(transcriptsApi.uploadTranscript).mockReturnValue(new Promise((r) => { finish = r }))
     const store = useTranscriptsStore()
 

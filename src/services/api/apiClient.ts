@@ -2,6 +2,8 @@
 
 export class ApiError extends Error {
   readonly status: number
+  /** Set on a 409 from the transcript upload: the transcript that is already stored. */
+  existing?: { id: string; title: string }
 
   constructor(status: number, message: string) {
     super(message)
@@ -27,7 +29,10 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
     if (res.status === 401 && !path.startsWith('/api/auth/')) {
       unauthorizedHandler?.()
     }
-    throw new ApiError(res.status, await errorMessage(res))
+    const { message, existing } = await readError(res)
+    const error = new ApiError(res.status, message)
+    if (existing) error.existing = existing
+    throw error
   }
   // 204 No Content has no body to parse; callers of such endpoints use T = void.
   if (res.status === 204) {
@@ -36,15 +41,23 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (await res.json()) as T
 }
 
-/** The API sends `{ error: string }`; fall back to the status text. */
-async function errorMessage(res: Response): Promise<string> {
+/** The API sends `{ error: string }` (a 409 upload adds `existing`); fall back to the status text. */
+async function readError(res: Response): Promise<{ message: string; existing?: { id: string; title: string } }> {
+  let message = `Request failed (${res.status} ${res.statusText}).`
+  let existing: { id: string; title: string } | undefined
   try {
     const body: unknown = await res.json()
-    if (typeof body === 'object' && body !== null && 'error' in body && typeof body.error === 'string') {
-      return body.error
+    if (typeof body === 'object' && body !== null) {
+      if ('error' in body && typeof body.error === 'string') message = body.error
+      if ('existing' in body) {
+        const e = body.existing
+        if (typeof e === 'object' && e !== null && 'id' in e && 'title' in e && typeof e.id === 'string' && typeof e.title === 'string') {
+          existing = { id: e.id, title: e.title }
+        }
+      }
     }
   } catch {
     // Not JSON (e.g. the proxy's error page when the API isn't running).
   }
-  return `Request failed (${res.status} ${res.statusText}).`
+  return { message, existing }
 }

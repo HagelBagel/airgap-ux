@@ -1,17 +1,24 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useResearchStore, MOCK_MODE } from '../stores/useResearchStore'
 import { useProjectsStore } from '../stores/useProjectsStore'
+import { useTranscriptsStore } from '../stores/useTranscriptsStore'
+import { MAX_TEXT_BYTES } from '../services/api/transcriptsApi'
+import type { SpeakerSegment } from '../domain/types'
 import { MOCK_SEGMENTS } from '../services/ai/mockData'
 import ResearchWorkbench from '../components/ResearchWorkbench.vue'
 import ProcessingStatus from '../components/ProcessingStatus.vue'
 import AppHeader from '../components/AppHeader.vue'
+import FileDropzone from '../components/upload/FileDropzone.vue'
+import TranscriptUploadPreview from '../components/upload/TranscriptUploadPreview.vue'
+import TranscriptUploadResult from '../components/upload/TranscriptUploadResult.vue'
 
 const props = defineProps<{ id: string }>()
 
 const store = useResearchStore()
 const projects = useProjectsStore()
+const transcripts = useTranscriptsStore()
 
 // ── Open Project ─────────────────────────────────────────────────────────────
 // There is no GET /api/projects/:id yet, so the name comes from the list.
@@ -31,9 +38,29 @@ async function openFromList(id: string, refresh = false): Promise<void> {
   refusal.value = null
   store.openProject(found)
   openedId.value = id
+  void transcripts.load(id)
 }
 
-watch(() => props.id, (id) => openFromList(id), { immediate: true })
+/** The file chosen but not yet sent. The text is personal data: memory only. */
+const pending = ref<{ filename: string; text: string } | null>(null)
+const fileNotice = ref<string | null>(null)
+// Bumped when the Project changes, so a file read that finishes late is dropped.
+let fileToken = 0
+
+watch(() => props.id, (id) => {
+  // Nothing of the previous Project's transcripts, name list or chosen file may linger.
+  transcripts.reset()
+  pending.value = null
+  fileNotice.value = null
+  fileToken++
+  return openFromList(id)
+}, { immediate: true })
+
+// The name list is personal data held in memory only: drop it when leaving the page.
+onBeforeUnmount(() => {
+  fileToken++
+  transcripts.reset()
+})
 
 // ── Derived UI state ──────────────────────────────────────────────────────────
 
@@ -47,8 +74,7 @@ const hasResults = computed(() =>
 /** Set when a run is refused because another analysis is still running. */
 const refusal = ref<string | null>(null)
 
-// Transcript import is not built yet (see ADR 0002); in Mock Mode the sample
-// transcript keeps the analysis UI usable in the meantime.
+// In Mock Mode the sample transcript keeps the analysis UI usable without an upload.
 async function analyzeSampleTranscript(): Promise<void> {
   if (!project.value) return
   refusal.value = null
@@ -61,7 +87,79 @@ async function analyzeSampleTranscript(): Promise<void> {
 
 function reset(): void {
   refusal.value = null
+  pending.value = null
+  fileNotice.value = null
+  transcripts.clearUpload()
   store.resetProject()
+}
+
+// -- Transcript upload ---------------------------------------------------------
+
+async function onFilesSelected(files: File[]): Promise<void> {
+  const token = ++fileToken
+  const file = files[0]
+  if (!file) return
+  transcripts.clearUpload()
+  pending.value = null
+  fileNotice.value = files.length > 1 ? 'Only the first file was used: upload one transcript at a time.' : null
+  if (file.size > MAX_TEXT_BYTES) {
+    fileNotice.value = `${file.name} is larger than 1 MB, which is the limit for one transcript.`
+    return
+  }
+  try {
+    const text = await file.text()
+    if (token !== fileToken) return
+    pending.value = { filename: file.name, text }
+  } catch {
+    if (token !== fileToken) return
+    fileNotice.value = `Could not read ${file.name}.`
+  }
+}
+
+function onFilesRejected(): void {
+  fileToken++
+  pending.value = null
+  fileNotice.value = 'Only plain-text (.txt) transcripts can be uploaded.'
+}
+
+async function confirmUpload(): Promise<void> {
+  const file = pending.value
+  const projectId = props.id
+  if (!file || transcripts.uploadStatus === 'uploading') return
+  await transcripts.upload(projectId, { filename: file.filename, text: file.text })
+  if (projectId !== props.id) return
+  // Keep the preview on an error so the researcher can try again.
+  if (transcripts.uploadStatus === 'done' || transcripts.uploadStatus === 'duplicate') pending.value = null
+}
+
+function cancelUpload(): void {
+  fileToken++
+  pending.value = null
+  fileNotice.value = null
+  transcripts.clearUpload()
+}
+
+async function chooseTranscript(id: string): Promise<void> {
+  refusal.value = null
+  await transcripts.select(props.id, id)
+}
+
+// Segments before the first speaker have no label; analysis still needs an id.
+const UNLABELLED = 'Unlabelled'
+
+async function analyzeSelected(): Promise<void> {
+  const transcript = transcripts.selected
+  if (!project.value || !transcript) return
+  refusal.value = null
+  const segments: SpeakerSegment[] = transcript.segments.map((s) => ({
+    speakerId: s.speakerLabel ?? UNLABELLED,
+    text: s.text,
+  }))
+  try {
+    await store.analyzeSegments(segments, project.value.name)
+  } catch (e) {
+    refusal.value = e instanceof Error ? e.message : String(e)
+  }
 }
 
 </script>
@@ -113,19 +211,84 @@ function reset(): void {
           :allow-calibration-learning="!MOCK_MODE"
         />
 
-        <!-- Transcript import placeholder: only shown when idle -->
-        <section v-if="isIdle" class="dashboard__section">
-          <div class="dashboard__import">
-            <p class="dashboard__import-text">Transcript import is coming soon.</p>
+        <!-- Transcript upload and list -->
+        <section class="dashboard__section" aria-labelledby="transcripts-title">
+          <h2 id="transcripts-title" class="dashboard__section-title">Transcripts</h2>
+
+          <FileDropzone @files-selected="onFilesSelected" @files-rejected="onFilesRejected" />
+
+          <p v-if="fileNotice" class="dashboard__error-text" role="alert">{{ fileNotice }}</p>
+
+          <TranscriptUploadPreview
+            v-if="pending"
+            :filename="pending.filename"
+            :text="pending.text"
+            :busy="transcripts.uploadStatus === 'uploading'"
+            @confirm="confirmUpload"
+            @cancel="cancelUpload"
+          />
+
+          <div role="status" aria-live="polite">
+            <p v-if="transcripts.uploadStatus === 'uploading'">Uploading…</p>
+          </div>
+          <p v-if="transcripts.uploadStatus === 'error'" class="dashboard__error-text" role="alert">
+            Upload failed: {{ transcripts.error }}
+          </p>
+          <div v-if="transcripts.uploadStatus === 'duplicate'" class="dashboard__warning" role="alert" data-testid="duplicate-warning">
+            This transcript is already uploaded as "{{ transcripts.duplicate?.title }}". Nothing was added.
+          </div>
+          <TranscriptUploadResult
+            v-if="transcripts.uploadStatus === 'done'"
+            :speakers="transcripts.lastSpeakers"
+            @dismiss="transcripts.clearUpload()"
+          />
+
+          <p v-if="transcripts.listStatus === 'loading'" role="status">Loading transcripts…</p>
+          <div v-else-if="transcripts.listStatus === 'error'" class="dashboard__error" role="alert">
+            <p class="dashboard__error-text">Could not load the transcripts: {{ transcripts.listError }}</p>
+            <button class="dashboard__error-retry" type="button" @click="transcripts.load(props.id)">Try again</button>
+          </div>
+          <ul v-else-if="transcripts.transcripts.length" class="dashboard__transcripts">
+            <li v-for="t in transcripts.transcripts" :key="t.id">
+              <button
+                class="dashboard__transcript"
+                :class="{ 'dashboard__transcript--selected': transcripts.selected?.id === t.id }"
+                type="button"
+                data-testid="transcript-item"
+                :aria-pressed="transcripts.selected?.id === t.id"
+                @click="chooseTranscript(t.id)"
+              >
+                {{ t.title }}
+              </button>
+            </li>
+          </ul>
+          <p v-else-if="transcripts.listStatus === 'ready'" class="dashboard__hint">No transcripts yet. Upload a .txt file to start.</p>
+
+          <p v-if="transcripts.selectStatus === 'loading'" role="status">Loading transcript…</p>
+          <p v-else-if="transcripts.selectStatus === 'error'" class="dashboard__error-text" role="alert">
+            Could not load the transcript: {{ transcripts.selectError }}
+          </p>
+          <div v-else-if="transcripts.selected" class="dashboard__selected">
+            <p>{{ transcripts.selected.title }}: {{ transcripts.selected.segments.length }} segments</p>
             <button
-              v-if="MOCK_MODE"
               class="dashboard__import-btn"
               type="button"
-              @click="analyzeSampleTranscript"
+              data-testid="analyze-transcript"
+              :disabled="!isIdle || transcripts.selected.segments.length === 0"
+              @click="analyzeSelected"
             >
-              Analyse sample transcript
+              Analyse this transcript
             </button>
           </div>
+
+          <button
+            v-if="MOCK_MODE && isIdle"
+            class="dashboard__import-btn"
+            type="button"
+            @click="analyzeSampleTranscript"
+          >
+            Analyse sample transcript
+          </button>
         </section>
 
         <p v-if="refusal" class="dashboard__error-text" role="alert">{{ refusal }}</p>
@@ -321,19 +484,58 @@ function reset(): void {
 
 
 
-/* ── Transcript import placeholder ────────────────────────────────────────────── */
-.dashboard__import {
-  display: grid;
-  justify-items: center;
-  gap: var(--space-4);
-  padding: var(--space-8);
-  border: 1px dashed var(--color-border);
-  border-radius: var(--radius-lg);
-  text-align: center;
+/* -- Transcripts ---------------------------------------------------------------- */
+.dashboard__section-title {
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+.dashboard__hint {
+  font-size: var(--text-sm);
   color: var(--color-text-muted);
 }
 
+.dashboard__warning {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius-md);
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.dashboard__transcripts {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.dashboard__transcript {
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+
+  &:hover,
+  &.dashboard__transcript--selected {
+    border-color: var(--color-accent);
+    color: var(--color-accent);
+  }
+}
+
+.dashboard__selected {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
 .dashboard__import-btn {
+  justify-self: start;
   padding: var(--space-2) var(--space-4);
   border: 1px solid var(--color-accent);
   border-radius: var(--radius-md);
@@ -345,7 +547,12 @@ function reset(): void {
     color      var(--duration-fast);
 }
 
-.dashboard__import-btn:hover {
+.dashboard__import-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.dashboard__import-btn:hover:not(:disabled) {
   background: var(--color-accent);
   color: var(--c-white);
 }

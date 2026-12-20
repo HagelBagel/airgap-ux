@@ -2,6 +2,7 @@ import { computed, readonly, ref } from 'vue'
 import { defineStore } from 'pinia'
 import * as authApi from '../services/api/authApi'
 import { useProjectsStore } from './useProjectsStore'
+import { useTranscriptsStore } from './useTranscriptsStore'
 import { useResearchStore } from './useResearchStore'
 import type { Me } from '../services/api/authApi'
 
@@ -53,6 +54,7 @@ export const useAuthStore = defineStore('auth', () => {
     // Nothing of the previous user may linger for the next one.
     useProjectsStore().reset()
     useResearchStore().clearForSignOut()
+    useTranscriptsStore().reset()
   }
 
   return { user, isSignedIn, signOutFailed: readonly(signOutFailed), ensureChecked, signIn, signOut, markSignedOut }
