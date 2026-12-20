@@ -52,7 +52,7 @@ Decided 2026-12-19 (HFP-010, #33). Before storing anything, the server replaces 
 - **`participants.display_name`** is not filled from the file. Only the researcher sets it.
 - **Names said inside the text stay** ("Hi, I'm Ana from Acme"), and so do `original_filename` and `title`, which are kept as they are. The upload screen warns the researcher about all three. A find/replace step before storing is a later issue.
 - **Speakers**: within one file, names that differ only in case or surrounding spaces are the same speaker. Every speaker in every file gets a new Participant, including in a new transcript version and including the same person in another file, unless the researcher links them (a later feature). The interviewer gets a `P` label and role `participant` like everyone else; the researcher can change the role later.
-- **The preview** in the browser may show the original names. It is not stored, and it is the only place to see who became `P1`.
+- **The name-to-label list**: the preview in the browser may show the original names, but it cannot show the labels, because the server assigns them after the preview. So the server returns the list of names and the labels they became (`Ana` → `P1`) once, in the upload response, and the app shows it after upload and says it will not be shown again. The server does not store it and does not log it. After that, nobody can see who became `P1` unless the researcher wrote it down or sets `display_name` themselves.
 
 A prefix is what `parsePlainTextTranscript` recognises: a line that starts with a letter or digit, followed by up to 39 more letters, digits, spaces or `_ . ' -`, then a colon. The promise covers only those. `[00:01] Ana:`, `Ana (Acme):` and prefixes over 40 characters are not recognised and are stored as written; `00:12 Ana: hi` is recognised as speaker `00` and leaves `12 Ana: hi`. The reverse also happens: `What I need: speed` is taken for a speaker, becomes `P2: speed`, and the words before the colon are lost for good, because the original is not kept. So the upload screen lists the detected speakers before anything is stored, and the researcher can cancel.
 
@@ -89,7 +89,7 @@ Deleting a project still removes everything, including all transcript versions a
 | `users` | `email` (citext, unique), `display_name` (null) |
 | `projects` | `owner_id` → users, `name` |
 | `participants` | `project_id`, `label` (unique per project), `display_name` (null, personal data), `role` (`participant` \| `interviewer`) |
-| `transcripts` | `project_id`, `title`, `original_filename` (null), `raw_text` (prefixes replaced), `content_hash` (of the original upload), `source` (`upload`; later `transcription`), `replaces_transcript_id` (null), `interviewed_on` (date, null) |
+| `transcripts` | `project_id`, `title`, `original_filename` (null), `raw_text` (prefixes replaced), `content_hash` (of the text as received, before replacement), `source` (`upload`; later `transcription`), `replaces_transcript_id` (null), `interviewed_on` (date, null) |
 | `segments` | `transcript_id`, `ordinal` (unique per transcript), `participant_id` (null), `speaker_label` (the Participant's label), `text`, `start_char`, `end_char` (position in the stored `raw_text`), `start_time`, `end_time` (null until transcription) |
 | `excerpts` | `segment_id`, `start_offset`, `end_offset` (within segment text, start < end) |
 | `tags` | `project_id`, `name` (unique per project), `description` (null) |

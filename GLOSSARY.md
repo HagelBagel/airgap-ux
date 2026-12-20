@@ -13,11 +13,11 @@ The unit of research a User opens and works in; every Transcript, Tag, Insight a
 _Avoid_: Vault, workspace, study, folder
 
 **Transcript**:
-The text of one interview, never edited after upload. Target: the server replaces speaker prefixes with Participant labels before storing, so the stored text is not the file as uploaded (names said inside the text stay); `content_hash` is of the original file. A changed file is uploaded as a new **Transcript version** (`replaces_transcript_id`); the old version keeps its Excerpts. Belongs to one Project.
+The text of one interview, never edited after upload. Target: the server replaces speaker prefixes with Participant labels before storing, so the stored text is not the file as uploaded (names said inside the text stay); `content_hash` is of the text as received, before the prefixes are replaced. A changed file is uploaded as a new **Transcript version** (`replaces_transcript_id`); the old version keeps its Excerpts. Belongs to one Project.
 _Avoid_: Document, recording, file (as a data term)
 
 **Segment**:
-One speaker's turn in a Transcript, created once by the parser on upload (target; today the client parses). Has an order, one Participant (or none) and its text. Target: the parser strips the speaker prefix from the Segment text and normalises whitespace; the Participant's label appears only in the Transcript's `raw_text`.
+One speaker's turn in a Transcript, created once by the parser on upload (target; today the client parses). Has an order, one Participant (or none) and its text. Target: the parser strips the speaker prefix from the Segment text and normalises whitespace; the Participant's label appears in the Transcript's `raw_text` and in each Segment's `speaker_label`.
 _Avoid_: Utterance, line, turn
 
 **Participant**:
