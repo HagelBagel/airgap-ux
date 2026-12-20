@@ -938,3 +938,24 @@ CSS correctly code-split: `ResearchDashboard-*.css` (11.5 kB) emitted separately
 
 ### Next steps
 - HFP-013 (#36): check what is left of it, since a second call is now refused.
+
+## 2026-12-20 - HFP-011: transcripts API (#34, first of two PRs)
+
+### Files changed
+- `server/src/transcripts/` (new): upload, list and get routes, queries and DTOs.
+- `server/src/db/transaction.ts` (new): `withTransaction`, one checked-out client on a Pool, a savepoint in tests.
+- `server/src/http/uuid.ts` (new): UUID check shared with the projects routes.
+- `server/src/app.ts`: mounts the routes; Postgres errors are logged without message or detail, which can hold transcript text.
+- `src/domain/transcript/speakerPrefix.ts` (new): the one place that recognises a speaker prefix, used by the parser and the server. `parsePlainTextTranscript.ts` also returns offsets now (`parseTranscriptWithOffsets`).
+- ADR 0004 (what a prefix is), `server/README.md`, `docs/shortcuts.md`.
+
+### Key decisions (owner)
+- Limit of 1,000,000 bytes of UTF-8 text; larger gets 400.
+- The same text in the same Project gets 409 with the existing transcript's id and title. Nothing is stored.
+- The Project row is locked during an upload, so labels stay unique without a migration.
+- The same file name with different text is stored as a separate transcript.
+- #36 (HFP-013) closed: #80 already covers it.
+- Built through the agent pipeline: A1, A2, A3, one fix round (S1-S4, S6, S7, P1, P2). Skipped: S5 (in shortcuts), S8, P3-P6. Open findings are in the PR.
+
+### Next steps
+- The app half of #34 on `feat/hfp-011-transcript-upload-ui`, once this is merged.

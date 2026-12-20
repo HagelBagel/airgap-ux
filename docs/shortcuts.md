@@ -57,6 +57,7 @@ Known simplifications, taken on purpose. Fixed in the refactor pass of the block
 - **Sign-in rate limit keys on the TCP peer address.** Behind a proxy every request has the proxy's IP, so 10 failures from anyone would lock everyone out of sign-in. Trust `X-Forwarded-For` from the proxy only? Decide with the host (HFP-024). (HFP-025, 11 Dec)
 - **No password rehash on sign-in.** ADR 0006 says old hashes are upgraded on the next successful sign-in; `argon2.needsRehash` is never called. Harmless while every hash uses the current parameters; needed the first time they're raised. (HFP-025, 11 Dec)
 - **App shows a blank page when `/me` fails.** If `GET /api/auth/me` fails with a network error or a 500, the router guard's navigation is aborted and nothing renders, with no message. Needs an error screen or a retry. (HFP-025, 11 Dec)
+- **Transcript size and file name length are checked only in the API.** `server/src/transcripts/dto.ts` refuses text over 1,000,000 bytes and file names over 255 characters, but the database has no matching `CHECK`, which ADR 0005 asks for. Needs a migration. (HFP-011, 20 Dec)
 
 ## Accessibility (by 17 Jan)
 - **"Sign-out may not have finished" notice may not be announced.** `SignInView.vue` renders the `role="status"` paragraph with its text already in it; screen readers often announce only changes after the live region exists. Keep an empty status container mounted and fill it? Check with NVDA. (HFP-025, 11 Dec)
