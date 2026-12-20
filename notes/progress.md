@@ -959,3 +959,22 @@ CSS correctly code-split: `ResearchDashboard-*.css` (11.5 kB) emitted separately
 
 ### Next steps
 - The app half of #34 on `feat/hfp-011-transcript-upload-ui`, once this is merged.
+
+## 2026-12-20 - HFP-011: transcript upload screen (#34, second of two PRs)
+
+### Files changed
+- `src/services/api/transcriptsApi.ts`, `src/stores/useTranscriptsStore.ts` (new): list, get and upload; late answers are dropped after a Project switch or sign-out.
+- `src/components/upload/`: `FileDropzone` takes `.txt` only; new `TranscriptUploadPreview` (detected speakers, warning, confirm or cancel) and `TranscriptUploadResult` (names and labels, shown once).
+- `src/views/ResearchDashboard.vue`: upload, transcript list and "Analyse this transcript".
+- `src/services/api/apiClient.ts`: `ApiError` carries the response body, kept out of messages and logs. `messageOf.ts` (new) is shared by two stores and the dashboard.
+- `CLAUDE.md`: the app can import transcripts now.
+
+### Key decisions
+- A file that isn't valid UTF-8 is refused, because a damaged transcript can't be corrected after upload.
+- Cancel, "Start over" and choosing another file are blocked while an upload runs.
+- Names and the original text are kept in memory only, and cleared on Project switch, "Start over" and sign-out.
+- A duplicate shows a warning with no "upload anyway".
+- Built through the agent pipeline: A1, A2, A3, one fix round (S1-S4, S6, S7, P1-P9). Skipped: S5. Open findings are in the PR.
+
+### Next steps
+- HFP-014 (#37) on `feat/hfp-014-evidence-offsets`, once this is merged.
