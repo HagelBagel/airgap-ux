@@ -246,3 +246,75 @@ describe('useResearchStore reset vs sign-out', () => {
     expect(store.currentProject?.name).toBe('Interview 1')
   })
 })
+
+describe('useResearchStore retry, late settlement and sign-out', () => {
+  beforeEach(installFakeProvider)
+
+  it('runs a new analysis after a failed one: the error clears and the cards arrive', async () => {
+    const store = useResearchStore()
+    const failed = store.analyzeSegments(segments, 'Interview 1')
+    provider.runs[0]!.reject(new Error('Out of memory'))
+    await failed
+    expect(store.processingStage).toBe('error')
+
+    const retry = store.analyzeSegments(segments, 'Interview 1')
+    expect(store.error).toBeNull()
+    provider.runs[1]!.resolve({ jobCards: [card], usedFallback: false })
+    await retry
+
+    expect(store.error).toBeNull()
+    expect(store.processingStage).toBe('done')
+    expect(store.currentProject?.jobCards).toHaveLength(1)
+  })
+
+  it('a late settlement of a reset run leaves the new run and its running guard alone', async () => {
+    const store = useResearchStore()
+    const old = store.analyzeSegments(segments, 'Interview 1')
+    store.resetProject()
+    const next = store.analyzeSegments(segments, 'Interview 2')
+    provider.runs[1]!.onProgress({ stage: 'extracting', progress: 0.4 })
+
+    provider.runs[0]!.resolve({ jobCards: [card], usedFallback: true })
+    await old
+
+    expect(store.processingStage).toBe('extracting')
+    expect(store.loadProgress).toBe(0.4)
+    expect(store.usedFallback).toBe(false)
+    expect(store.currentProject?.jobCards).toHaveLength(0)
+    await expect(store.analyzeSegments(segments, 'Interview 3')).rejects.toThrow(/already running/i)
+
+    provider.runs[1]!.resolve({ jobCards: [card], usedFallback: false })
+    await next
+    expect(store.processingStage).toBe('done')
+  })
+
+  it('a late failure of a reset run does not release the guard of the new run', async () => {
+    const store = useResearchStore()
+    const old = store.analyzeSegments(segments, 'Interview 1')
+    store.resetProject()
+    const next = store.analyzeSegments(segments, 'Interview 2')
+
+    provider.runs[0]!.reject(new Error('Analysis cancelled'))
+    await old
+
+    expect(store.error).toBeNull()
+    expect(store.processingStage).toBe('loading-models')
+    await expect(store.analyzeSegments(segments, 'Interview 3')).rejects.toThrow(/already running/i)
+
+    provider.runs[1]!.resolve({ jobCards: [card], usedFallback: false })
+    await next
+  })
+
+  it('clearForSignOut cancels the running analysis', async () => {
+    const store = useResearchStore()
+    const run = store.analyzeSegments(segments, 'Interview 1')
+
+    store.clearForSignOut()
+    provider.runs[0]!.resolve({ jobCards: [card], usedFallback: true })
+    await run
+
+    expect(provider.cancel).toHaveBeenCalled()
+    expect(store.processingStage).toBe('idle')
+    expect(store.currentProject).toBeNull()
+  })
+})

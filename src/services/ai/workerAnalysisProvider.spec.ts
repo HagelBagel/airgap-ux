@@ -163,4 +163,76 @@ describe('WorkerAnalysisProvider', () => {
     void provider.analyze(segments, () => {}).catch(() => {})
     expect(MockWorker.instances).toHaveLength(2)
   })
+
+  it('discards a crashed worker: the retry starts fresh and ignores late messages from the old one', async () => {
+    const provider = new WorkerAnalysisProvider()
+    const first = provider.analyze(segments, () => {})
+    const crashed = MockWorker.instances[0]!
+    crashed.emit(ready)
+    crashed.onerror?.({ message: 'Worker crashed' } as ErrorEvent)
+    await expect(first).rejects.toThrow(/Worker crashed/)
+    expect(crashed.terminate).toHaveBeenCalled()
+
+    const retry = provider.analyze(segments, () => {})
+    let settled = false
+    void retry.then(() => { settled = true }, () => { settled = true })
+
+    expect(MockWorker.instances).toHaveLength(2)
+    const fresh = MockWorker.instances[1]!
+    expect(fresh.postMessage).toHaveBeenCalledTimes(1)
+    expect(fresh.postMessage).toHaveBeenCalledWith({
+      type: 'LOAD_MODELS',
+      payload: { mockMode: false },
+    })
+
+    // late messages from the crashed worker must not touch the new run
+    crashed.emit(ready)
+    crashed.emit(complete)
+    await Promise.resolve()
+    expect(settled).toBe(false)
+    expect(fresh.postMessage).toHaveBeenCalledTimes(1)
+
+    fresh.emit(ready)
+    fresh.emit(complete)
+    await expect(retry).resolves.toEqual({ jobCards, usedFallback: true })
+  })
+
+  it('rejects with the error when the Worker cannot be created, and allows the next call', async () => {
+    const provider = new WorkerAnalysisProvider()
+    vi.stubGlobal('Worker', class {
+      constructor() { throw new Error('Worker blocked') }
+    })
+
+    await expect(provider.analyze(segments, () => {})).rejects.toThrow(/Worker blocked/)
+
+    vi.stubGlobal('Worker', MockWorker)
+    const next = provider.analyze(segments, () => {})
+    next.catch(() => {})
+    expect(MockWorker.instances).toHaveLength(1)
+    const worker = MockWorker.instances[0]!
+    worker.emit(ready)
+    worker.emit(complete)
+    await expect(next).resolves.toEqual({ jobCards, usedFallback: true })
+  })
+
+  it('rejects with the error when postMessage throws, and allows the next call', async () => {
+    const provider = new WorkerAnalysisProvider()
+    vi.stubGlobal('Worker', class extends MockWorker {
+      constructor() {
+        super()
+        this.postMessage.mockImplementation(() => { throw new Error('Cannot clone message') })
+      }
+    })
+
+    await expect(provider.analyze(segments, () => {})).rejects.toThrow(/Cannot clone message/)
+
+    vi.stubGlobal('Worker', MockWorker)
+    const next = provider.analyze(segments, () => {})
+    next.catch(() => {})
+    expect(MockWorker.instances).toHaveLength(2)
+    const worker = MockWorker.instances[1]!
+    worker.emit(ready)
+    worker.emit(complete)
+    await expect(next).resolves.toEqual({ jobCards, usedFallback: true })
+  })
 })
