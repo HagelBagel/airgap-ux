@@ -25,4 +25,4 @@ npm run db:test:prepare       # at the repo root: create and migrate airgap_test
 npm test                      # here
 ```
 
-Each API test runs inside `BEGIN … ROLLBACK` on one connection, so the test database stays empty. Re-run `db:test:prepare` after adding a migration.
+Almost every API test runs inside `BEGIN … ROLLBACK` on one connection, so the test database stays empty. The exceptions are the `pg.Pool` tests (`src/db/transaction.spec.ts` and `src/transcripts/transcriptsUploadEdgeCases.spec.ts`): they commit for real, because a Pool cannot share one transaction, and each deletes the User it created in a `finally` block (which cascades to its Projects, transcripts, Participants and segments). If a run is killed half-way, rows can be left behind: delete them with `DELETE FROM users WHERE email LIKE 'pool-%@example.test' OR email LIKE 'tx-%@example.test'`. Re-run `db:test:prepare` after adding a migration.

@@ -1,10 +1,9 @@
 import { Hono } from 'hono'
+import { isUuid } from '../http/uuid.ts'
 import type { Db } from '../db/pool.ts'
 import { parseProjectName, toProjectDto } from './dto.ts'
 import { createProject, deleteProject, listProjects } from './queries.ts'
 import type { Env } from '../auth/sessionMiddleware.ts'
-
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export interface ProjectRoutesDeps {
   db: Db
@@ -32,7 +31,7 @@ export function projectRoutes({ db }: ProjectRoutesDeps): Hono<Env> {
     const id = c.req.param('id')
     // Postgres rejects a malformed UUID with an error, which would surface as
     // a 500. Check it here so a bad id is the client's mistake (400).
-    if (!UUID_PATTERN.test(id)) {
+    if (!isUuid(id)) {
       return c.json({ error: 'id must be a UUID.' }, 400)
     }
     const deleted = await deleteProject(db, c.get('userId'), id)
