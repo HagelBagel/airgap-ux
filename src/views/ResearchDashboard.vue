@@ -28,6 +28,7 @@ async function openFromList(id: string, refresh = false): Promise<void> {
   // Ignore a lookup that finished after the route moved on to another id.
   if (!found || id !== props.id) return
   // Opening a different Project discards the in-memory analysis.
+  refusal.value = null
   store.openProject(found)
   openedId.value = id
 }
@@ -43,14 +44,23 @@ const hasResults = computed(() =>
 
 // ── Actions ───────────────────────────────────────────────────────────────────
 
+/** Set when a run is refused because another analysis is still running. */
+const refusal = ref<string | null>(null)
+
 // Transcript import is not built yet (see ADR 0002); in Mock Mode the sample
 // transcript keeps the analysis UI usable in the meantime.
-function analyzeSampleTranscript(): void {
+async function analyzeSampleTranscript(): Promise<void> {
   if (!project.value) return
-  store.analyzeSegments(MOCK_SEGMENTS, project.value.name)
+  refusal.value = null
+  try {
+    await store.analyzeSegments(MOCK_SEGMENTS, project.value.name)
+  } catch (e) {
+    refusal.value = e instanceof Error ? e.message : String(e)
+  }
 }
 
 function reset(): void {
+  refusal.value = null
   store.resetProject()
 }
 
@@ -117,6 +127,8 @@ function reset(): void {
             </button>
           </div>
         </section>
+
+        <p v-if="refusal" class="dashboard__error-text" role="alert">{{ refusal }}</p>
 
         <!-- Error state -->
         <section v-if="store.processingStage === 'error'" class="dashboard__section">

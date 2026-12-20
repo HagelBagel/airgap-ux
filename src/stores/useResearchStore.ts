@@ -1,8 +1,9 @@
 /**
  * useResearchStore.ts
  *
- * The single Pinia store that bridges the UI and the AI worker.
- * All worker communication, pipeline sequencing, and reactive state live here.
+ * The single Pinia store that bridges the UI and the AI analysis.
+ * It talks to an AnalysisProvider (the in-browser worker by default) and holds
+ * the reactive state; the worker details live in WorkerAnalysisProvider.
  *
  * Toggle MOCK_MODE in src/featureFlags.ts.
  */
@@ -11,14 +12,23 @@ import { defineStore } from 'pinia';
 import { ref, readonly } from 'vue';
 
 import type { JobCard, ProcessingStage, ResearchProject, SpeakerSegment } from '../domain/types';
-import type { WorkerInMessage, WorkerOutMessage } from '../workers/messages';
 import { computeOpportunityScore } from '../domain/opportunity/opportunityScore';
 import { averageOutcome, hasTension } from '../domain/opportunity/variance';
 import { MOCK_MODE } from '../featureFlags';
+import type { AnalysisProvider } from '../services/ai/analysisProvider';
+import { WorkerAnalysisProvider } from '../services/ai/workerAnalysisProvider';
 
 // Re-export so existing consumers (e.g. ResearchDashboard) can keep importing
 // MOCK_MODE from this module without breaking changes.
 export { MOCK_MODE };
+
+// ─── Provider ───────────────────────────────────────────────────────────────────
+let analysisProviderFactory: () => AnalysisProvider = () => new WorkerAnalysisProvider();
+
+/** Choose which AnalysisProvider new stores use (tests pass a fake). */
+export function setAnalysisProviderFactory(factory: () => AnalysisProvider): void {
+  analysisProviderFactory = factory;
+}
 
 // ─── Store ──────────────────────────────────────────────────────────────────────
 export const useResearchStore = defineStore('research', () => {
@@ -37,7 +47,7 @@ export const useResearchStore = defineStore('research', () => {
   /** Last pipeline error message, or null when healthy. */
   const error = ref<string | null>(null);
 
-  /** Human-readable progress detail from the worker (e.g. batch counters). */
+  /** Human-readable progress detail from the provider (e.g. batch counters). */
   const processingDetail = ref('');
 
   /** True when analysis used deterministic fallback extraction. */
@@ -46,16 +56,13 @@ export const useResearchStore = defineStore('research', () => {
   /** Epoch ms when current processing run started. */
   const processingStartedAt = ref<number | null>(null);
 
-  // ── Internal worker state ────────────────────────────────────────────────────
+  // ── Internal analysis state ──────────────────────────────────────────────────
 
-  let worker: Worker | null = null;
-  let modelsReady = false;
+  let provider: AnalysisProvider | null = null;
 
-  /**
-   * Segments queued while models are still loading.
-   * Sent as a RUN_JTBD_ANALYSIS message the moment MODELS_READY arrives.
-   */
-  let pendingSegments: SpeakerSegment[] | null = null;
+  /** Identifies the current run; a result from an older run is dropped. */
+  let runId = 0;
+  let running = false;
 
   /**
    * The Project from the API that the analysis belongs to. Job cards are not
@@ -63,84 +70,22 @@ export const useResearchStore = defineStore('research', () => {
    */
   let openProjectRef: { id: string; name: string } | null = null;
 
-  // ── Worker lifecycle ─────────────────────────────────────────────────────────
-
-  /** Create the worker exactly once. Safe to call multiple times. */
-  function initWorker(): void {
-    if (worker) return;
-    worker = new Worker(
-      new URL('../workers/ai.worker.ts', import.meta.url),
-      { type: 'module' },
-    );
-    worker.onmessage = handleWorkerMessage;
-    worker.onerror   = (e: ErrorEvent) => {
-      error.value           = e.message;
-      processingStage.value = 'error';
-    };
-  }
-
-  function postToWorker(msg: WorkerInMessage): void {
-    worker?.postMessage(msg);
-  }
-
-  // ── Worker → store message handler ───────────────────────────────────────────
-
-  function handleWorkerMessage(event: MessageEvent<WorkerOutMessage>): void {
-    const msg = event.data;
-
-    switch (msg.type) {
-
-      // ── Pipeline progress update ───────────────────────────────────────────
-      case 'PROGRESS':
-        processingStage.value = msg.payload.stage as ProcessingStage;
-        loadProgress.value    = msg.payload.progress;
-        processingDetail.value = msg.payload.detail ?? '';
-        break;
-
-      // ── Models loaded (or mock-mode fast-path) ─────────────────────────────
-      case 'MODELS_READY':
-        modelsReady = true;
-        // Flush any segments that were queued before models finished loading.
-        if (pendingSegments) {
-          const segments = pendingSegments;
-          pendingSegments = null;
-          postToWorker({
-            type:    'RUN_JTBD_ANALYSIS',
-            payload: { segments, mockMode: MOCK_MODE },
-          });
-        }
-        break;
-
-      // ── JTBD extraction complete → apply variance, persist to store ────────
-      case 'ANALYSIS_COMPLETE': {
-        const jobCards = applyVariance(msg.payload.jobCards);
-        ensureProject();
-        currentProject.value!.jobCards = jobCards;
-        usedFallback.value            = msg.payload.usedFallback;
-        processingStage.value          = 'done';
-        loadProgress.value             = 1;
-        processingDetail.value         = '';
-        break;
-      }
-
-      // ── Worker-side error ─────────────────────────────────────────────────
-      case 'ERROR':
-        error.value           = `[${msg.payload.stage}] ${msg.payload.message}`;
-        processingStage.value = 'error';
-        processingDetail.value = '';
-        break;
-    }
-  }
-
   // ── Actions ──────────────────────────────────────────────────────────────────
 
   /**
    * Primary entry point: run JTBD analysis on transcript segments.
    *
-   * Models are loaded on first use; segments that arrive before MODELS_READY
-   * are queued and sent as soon as the worker reports ready.
+   * Resolves when the run ends. A failure is shown through `error` and stage
+   * 'error'. Rejects only when the call is refused because another analysis is
+   * already pending or running; a refused call changes no state.
    */
-  function analyzeSegments(segments: SpeakerSegment[], projectName: string): void {
+  async function analyzeSegments(segments: SpeakerSegment[], projectName: string): Promise<void> {
+    if (running) {
+      throw new Error('An analysis is already running.');
+    }
+    running = true;
+    const myRun = ++runId;
+
     error.value           = null;
     usedFallback.value    = false;
     processingStartedAt.value = Date.now();
@@ -150,15 +95,30 @@ export const useResearchStore = defineStore('research', () => {
     ensureProject(projectName);
     currentProject.value!.segments = segments;
 
-    initWorker();
+    provider ??= analysisProviderFactory();
 
-    if (modelsReady) {
-      // Models already warmed up (e.g. second transcript in a session).
-      postToWorker({ type: 'RUN_JTBD_ANALYSIS', payload: { segments, mockMode: MOCK_MODE } });
-    } else {
-      // Queue the segments; they are flushed when MODELS_READY fires.
-      pendingSegments = segments;
-      postToWorker({ type: 'LOAD_MODELS', payload: { mockMode: MOCK_MODE } });
+    try {
+      const result = await provider.analyze(segments, (p) => {
+        if (myRun !== runId) return;
+        processingStage.value  = p.stage;
+        loadProgress.value     = p.progress;
+        processingDetail.value = p.detail ?? '';
+      });
+      if (myRun !== runId) return;
+      const jobCards = applyVariance(result.jobCards);
+      ensureProject();
+      currentProject.value!.jobCards = jobCards;
+      usedFallback.value     = result.usedFallback;
+      processingStage.value  = 'done';
+      loadProgress.value     = 1;
+      processingDetail.value = '';
+    } catch (e) {
+      if (myRun !== runId) return;
+      error.value            = e instanceof Error ? e.message : String(e);
+      processingStage.value  = 'error';
+      processingDetail.value = '';
+    } finally {
+      if (myRun === runId) running = false;
     }
   }
 
@@ -175,14 +135,13 @@ export const useResearchStore = defineStore('research', () => {
   }
 
   /**
-   * Tear down the worker and reset all state.
+   * Cancel any running analysis and reset all state.
    * Call before processing a new set of files.
    */
   function resetProject(): void {
-    worker?.terminate();
-    worker              = null;
-    modelsReady         = false;
-    pendingSegments     = null;
+    provider?.cancel();
+    runId++;
+    running             = false;
     currentProject.value  = null;
     processingStage.value = 'idle';
     loadProgress.value    = 0;

@@ -30,3 +30,11 @@ A server-side provider is only allowed if:
 - Every provider's output must carry evidence that points to real segments, so the grounding eval set can check it whatever model is used.
 - The small in-browser model limits analysis quality. The provider interface is where we'd improve that.
 - The worker no longer loads Whisper (see [0002](0002-defer-audio-transcription.md)), so first-time model download and warm-up get faster.
+
+## Amendment 2026-12-19: the interface as built (HFP-012)
+
+`AnalysisProvider` (`src/services/ai/analysisProvider.ts`) has two methods: `analyze(segments, onProgress): Promise<AnalysisResult>` and `cancel()`. `AnalysisResult` is `{ jobCards, usedFallback }`; progress is `{ stage, progress, detail? }`. `WorkerAnalysisProvider` is the first implementation, and the Pinia store calls the provider instead of the worker.
+
+Differs from the sketch above: evidence does not reference segment IDs yet. Job cards still carry evidence as speaker and text (and times), as before. Segment IDs and grounding checks come with HFP-014 (#37).
+
+Concurrency: one run at a time. A second `analyze` while one is pending or running is refused with an "already running" error, and the first run is not affected. `cancel()`, which the store calls when the Project changes, on reset and on sign-out, stops the run and rejects it with a "cancelled" error; the store drops results and errors from cancelled runs.
