@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { useAuthStore } from './useAuthStore'
 import { useProjectsStore } from './useProjectsStore'
 import { useResearchStore } from './useResearchStore'
+import { useTranscriptsStore } from './useTranscriptsStore'
 import * as authApi from '../services/api/authApi'
 import * as projectsApi from '../services/api/projectsApi'
 
@@ -135,5 +136,16 @@ describe('useAuthStore', () => {
 
     auth.markSignedOut()
     expect(clear).toHaveBeenCalledTimes(2)
+  })
+
+  it('P9: signOut and markSignedOut clear the transcripts store', async () => {
+    const auth = useAuthStore()
+    const reset = vi.spyOn(useTranscriptsStore(), 'reset')
+
+    await auth.signOut()
+    expect(reset).toHaveBeenCalledTimes(1)
+
+    auth.markSignedOut()
+    expect(reset).toHaveBeenCalledTimes(2)
   })
 })

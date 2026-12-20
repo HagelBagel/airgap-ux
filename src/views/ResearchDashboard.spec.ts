@@ -54,6 +54,7 @@ describe('ResearchDashboard', () => {
     setActivePinia(createPinia())
     vi.mocked(projectsApi.listProjects).mockReset()
     vi.mocked(projectsApi.listProjects).mockResolvedValue([onboarding, pilot])
+    vi.mocked(transcriptsApi.listTranscripts).mockReset().mockResolvedValue([])
   })
 
   it("shows the Project's name and opens it in the research store", async () => {
