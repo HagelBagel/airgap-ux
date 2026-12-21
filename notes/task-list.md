@@ -62,6 +62,7 @@
 - [ ] Later: move excerpts from an old transcript version to a new one (re-anchor by exact text, flag misses for review)
 - [x] Block 2: decide whether to remove participant names from `raw_text` / segment text on upload (ADR 0004 consequence). Decided 2026-12-19 in HFP-010 (#33): the server replaces recognised speaker prefixes with `P` labels; built in HFP-011 (#34)
 - [ ] Recognise more speaker prefix formats in `parsePlainTextTranscript`, so their names are replaced too: `[00:01] Ana:`, `00:12 Ana:`, `Ana (Acme):`. Found 2026-12-19 in HFP-010
+- [x] Recognise `Name [mm:ss]:` speaker prefixes; in such a file only timestamped prefixes count and the metadata block before the first one isn't stored (HFP-028, #84)
 - [ ] Later: a find/replace step before a transcript is stored, for names said inside the text (HFP-010)
 - [ ] Later: let the researcher link Participants who are the same person, and change a Participant's role to interviewer (HFP-010)
 - [x] Clean up UI left over from the air-gapped design: subtitle, privacy badge, Settings button and `AppSettings.vue`; shared `AppHeader` with one `<h1>` per page (HFP-026, #50)
