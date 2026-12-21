@@ -5,10 +5,19 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import ResearchDashboard from './ResearchDashboard.vue'
 import { useResearchStore } from '../stores/useResearchStore'
 import * as projectsApi from '../services/api/projectsApi'
+import * as transcriptsApi from '../services/api/transcriptsApi'
+import FileDropzone from '../components/upload/FileDropzone.vue'
 
 vi.mock('../services/api/projectsApi', async (importOriginal) => ({
   ...(await importOriginal<typeof projectsApi>()),
   listProjects: vi.fn(),
+}))
+
+vi.mock('../services/api/transcriptsApi', async (importOriginal) => ({
+  ...(await importOriginal<typeof transcriptsApi>()),
+  listTranscripts: vi.fn(),
+  getTranscript: vi.fn(),
+  uploadTranscript: vi.fn(),
 }))
 
 // The "Analyse sample transcript" button only exists in Mock Mode.
@@ -45,6 +54,7 @@ describe('ResearchDashboard', () => {
     setActivePinia(createPinia())
     vi.mocked(projectsApi.listProjects).mockReset()
     vi.mocked(projectsApi.listProjects).mockResolvedValue([onboarding, pilot])
+    vi.mocked(transcriptsApi.listTranscripts).mockReset().mockResolvedValue([])
   })
 
   it("shows the Project's name and opens it in the research store", async () => {
@@ -112,5 +122,67 @@ describe('ResearchDashboard', () => {
 
     expect(wrapper.text()).toContain('Project not found.')
     expect(openProject).not.toHaveBeenCalled()
+  })
+})
+
+describe('ResearchDashboard transcripts', () => {
+  const summary = { id: 't1', title: 'ana-interview', originalFilename: 'ana-interview.txt', createdAt: '2026-12-20T09:00:00.000Z' }
+  const segment = { id: 's1', ordinal: 0, participantId: 'x', speakerLabel: 'P1', text: 'I need speed', startChar: 0, endChar: 16 }
+
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    vi.mocked(projectsApi.listProjects).mockResolvedValue([onboarding, pilot])
+    vi.mocked(transcriptsApi.listTranscripts).mockReset().mockResolvedValue([summary])
+    vi.mocked(transcriptsApi.getTranscript).mockReset().mockResolvedValue({ ...summary, segments: [segment] })
+    vi.mocked(transcriptsApi.uploadTranscript).mockReset()
+  })
+
+  it('shows the dropzone and the Project\'s transcripts; choosing one and analysing calls analyzeSegments with its segments', async () => {
+    const research = useResearchStore()
+    const analyze = vi.spyOn(research, 'analyzeSegments').mockResolvedValue()
+    const { wrapper } = await mountAt('/projects/p1')
+
+    expect(wrapper.findComponent(FileDropzone).exists()).toBe(true)
+    expect(transcriptsApi.listTranscripts).toHaveBeenCalledWith('p1')
+    const items = wrapper.findAll('[data-testid="transcript-item"]')
+    expect(items.map((i) => i.text())).toEqual([expect.stringContaining('ana-interview')])
+
+    await items[0].trigger('click')
+    await flushPromises()
+    await wrapper.get('[data-testid="analyze-transcript"]').trigger('click')
+
+    expect(transcriptsApi.getTranscript).toHaveBeenCalledWith('p1', 't1')
+    expect(analyze).toHaveBeenCalledWith([{ speakerId: 'P1', text: 'I need speed' }], 'Onboarding')
+  })
+
+  it('previews a chosen file, uploads only after confirm, then shows the name list; a duplicate shows a warning with no "upload anyway"', async () => {
+    const { wrapper } = await mountAt('/projects/p1')
+    const file = new File(['Ana: I need speed\n'], 'ana-interview.txt', { type: 'text/plain' })
+
+    wrapper.findComponent(FileDropzone).vm.$emit('files-selected', [file])
+    await flushPromises()
+    expect(wrapper.get('[data-testid="detected-speaker"]').text()).toBe('Ana')
+    expect(transcriptsApi.uploadTranscript).not.toHaveBeenCalled()
+
+    vi.mocked(transcriptsApi.uploadTranscript).mockResolvedValueOnce({
+      transcript: { ...summary, segments: [segment] },
+      speakers: [{ name: 'Ana', label: 'P1' }],
+    })
+    await wrapper.get('[data-testid="confirm-upload"]').trigger('click')
+    await flushPromises()
+    expect(transcriptsApi.uploadTranscript).toHaveBeenCalledWith('p1', { filename: 'ana-interview.txt', text: 'Ana: I need speed\n' })
+    expect(wrapper.get('[data-testid="speaker-label"]').text()).toContain('P1')
+
+    const dup = Object.assign(new transcriptsApi.ApiError(409, 'This transcript is already uploaded.'), {
+      existing: { id: 't1', title: 'ana-interview' },
+    })
+    vi.mocked(transcriptsApi.uploadTranscript).mockRejectedValueOnce(dup)
+    wrapper.findComponent(FileDropzone).vm.$emit('files-selected', [file])
+    await flushPromises()
+    await wrapper.get('[data-testid="confirm-upload"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="duplicate-warning"]').text()).toContain('ana-interview')
+    expect(wrapper.text()).not.toMatch(/upload anyway/i)
   })
 })

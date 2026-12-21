@@ -2,11 +2,18 @@
 
 export class ApiError extends Error {
   readonly status: number
+  /**
+   * The parsed JSON body of the error answer, if any. For callers that need
+   * more than the message; never put it in a message or a log.
+   */
+  declare readonly body: unknown
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, body?: unknown) {
     super(message)
     this.name = 'ApiError'
     this.status = status
+    // Not enumerable, so it stays out of logs and error dumps.
+    Object.defineProperty(this, 'body', { value: body, enumerable: false })
   }
 }
 
@@ -27,7 +34,8 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
     if (res.status === 401 && !path.startsWith('/api/auth/')) {
       unauthorizedHandler?.()
     }
-    throw new ApiError(res.status, await errorMessage(res))
+    const { message, body } = await readError(res)
+    throw new ApiError(res.status, message, body)
   }
   // 204 No Content has no body to parse; callers of such endpoints use T = void.
   if (res.status === 204) {
@@ -37,14 +45,16 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 /** The API sends `{ error: string }`; fall back to the status text. */
-async function errorMessage(res: Response): Promise<string> {
+async function readError(res: Response): Promise<{ message: string; body?: unknown }> {
+  let message = `Request failed (${res.status} ${res.statusText}).`
+  let body: unknown
   try {
-    const body: unknown = await res.json()
+    body = await res.json()
     if (typeof body === 'object' && body !== null && 'error' in body && typeof body.error === 'string') {
-      return body.error
+      message = body.error
     }
   } catch {
     // Not JSON (e.g. the proxy's error page when the API isn't running).
   }
-  return `Request failed (${res.status} ${res.statusText}).`
+  return { message, body }
 }

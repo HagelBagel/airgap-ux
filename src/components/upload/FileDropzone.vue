@@ -1,46 +1,59 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 
+const props = defineProps<{ disabled?: boolean }>()
+
 const emit = defineEmits<{
   (e: 'files-selected', files: File[]): void
+  /** Files were chosen or dropped, but none was a .txt file. */
+  (e: 'files-rejected'): void
 }>()
 
-const ACCEPTED_TYPES = '.mp4,.mov,.webm,.wav,.mp3,.m4a,.ogg'
+const ACCEPTED_TYPES = '.txt'
 
 const isDragging  = ref(false)
 const fileInputEl = ref<HTMLInputElement | null>(null)
 
 function onDrop(e: DragEvent): void {
   isDragging.value = false
-  const files = Array.from(e.dataTransfer?.files ?? []).filter(isMediaFile)
-  if (files.length) emit('files-selected', files)
+  if (props.disabled) return
+  select(Array.from(e.dataTransfer?.files ?? []))
 }
 
-function onDragEnter(): void { isDragging.value = true  }
+function onDragEnter(): void { if (!props.disabled) isDragging.value = true }
 function onDragLeave(): void { isDragging.value = false }
 
 function openBrowser(): void {
+  if (props.disabled) return
   fileInputEl.value?.click()
 }
 
 function onInputChange(e: Event): void {
-  const files = Array.from((e.target as HTMLInputElement).files ?? [])
-  if (files.length) emit('files-selected', files)
+  select(Array.from((e.target as HTMLInputElement).files ?? []))
   // Reset so the same file can be re-selected after a reset.
   ;(e.target as HTMLInputElement).value = ''
 }
 
-function isMediaFile(file: File): boolean {
-  return file.type.startsWith('audio/') || file.type.startsWith('video/')
+function select(dropped: File[]): void {
+  if (!dropped.length) return
+  const files = dropped.filter(isTextFile)
+  if (files.length) emit('files-selected', files)
+  else emit('files-rejected')
+}
+
+// The browser's MIME type for .txt is unreliable, so go by the name.
+function isTextFile(file: File): boolean {
+  return file.name.toLowerCase().endsWith('.txt')
 }
 </script>
 
 <template>
   <div
     class="dropzone"
-    :class="{ 'dropzone--active': isDragging }"
+    :class="{ 'dropzone--active': isDragging, 'dropzone--disabled': disabled }"
+    :aria-disabled="disabled || undefined"
     role="region"
-    aria-label="File upload drop zone"
+    aria-label="Transcript drop zone"
     @dragenter.prevent="onDragEnter"
     @dragleave.prevent="onDragLeave"
     @dragover.prevent
@@ -52,7 +65,7 @@ function isMediaFile(file: File): boolean {
       class="dropzone__input"
       type="file"
       :accept="ACCEPTED_TYPES"
-      multiple
+      :disabled="disabled"
       aria-hidden="true"
       tabindex="-1"
       @change="onInputChange"
@@ -77,13 +90,14 @@ function isMediaFile(file: File): boolean {
       </svg>
 
       <p class="dropzone__title">
-        {{ isDragging ? 'Release to process' : 'Drop video or audio here' }}
+        {{ isDragging ? 'Release to upload' : 'Drop a transcript here' }}
       </p>
-      <p class="dropzone__subtitle">MP4 · MOV · WAV · MP3 · M4A · WebM</p>
+      <p class="dropzone__subtitle">Plain text (.txt), up to 1 MB</p>
 
       <button
         class="dropzone__browse-btn"
         type="button"
+        :disabled="disabled"
         @click="openBrowser"
       >
         Browse files
@@ -105,6 +119,10 @@ function isMediaFile(file: File): boolean {
   transition:
     border-color var(--duration-base) var(--ease-out),
     background   var(--duration-base) var(--ease-out);
+
+  &.dropzone--disabled {
+    opacity: 0.6;
+  }
 
   &.dropzone--active {
     border-color: var(--color-accent);

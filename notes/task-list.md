@@ -8,10 +8,12 @@
 - [x] Draft Postgres schema (users, projects, transcripts, segments, tags, insights, evidence); settles where parsing runs and how evidence references segments (HFP-002, ADR 0004)
 - [x] Choose migration tool (suggested: dbmate) and local Postgres setup (suggested: Docker `postgres:17`)
 - [x] Write Postgres migrations from ADR 0004 (owner writes these by hand; Claude reviews)
-- [ ] Rework `FileDropzone` (still audio/video only, currently unused) for transcript upload and wire it into the dashboard
-- [ ] Transcript upload (HFP-011, #34), in two PRs
+- [x] Rework `FileDropzone` (was audio/video only and unused) for transcript upload and wire it into the dashboard
+- [x] Transcript upload (HFP-011, #34), in two PRs
   - [x] API: `POST` / `GET /api/projects/:id/transcripts`, names in prefixes replaced on the server (2026-12-20)
-  - [ ] App: upload screen with the detected speakers (use `detectSpeakers` from `src/domain/transcript/speakerPrefix.ts`), transcript list, name-to-label list
+  - [x] App: upload screen with the detected speakers, transcript list, name-to-label list (2026-12-20)
+- [ ] Show a transcript's text in the dashboard; today it shows only the title and the number of segments. Found 2026-12-20 in HFP-011
+- [ ] Use the shared `messageOf` in `useResearchStore`, `ProjectListView` and `SignInView` too. Found 2026-12-20 in HFP-011
 - [ ] Ask whether an upload with the same file name but different text is a new version (ADR 0004); #34 has no criterion for it, so it is stored as a separate transcript. Found 2026-12-20 in HFP-011
 - [ ] Decide on a cap on speakers per transcript: a file with thousands of `Name:` lines creates as many Participants. Found 2026-12-20 in HFP-011
 - [x] Introduce `AnalysisProvider` interface around the in-browser worker (ADR 0003) (HFP-012, #35)
