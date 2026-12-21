@@ -30,7 +30,7 @@ function textNode(p: HTMLElement): Text {
   return node
 }
 
-async function createCardFromSelection(select: (paragraphs: HTMLElement[]) => void) {
+async function createCardFromSelection(select: (_paragraphs: HTMLElement[]) => void) {
   const wrapper = mount(ResearchWorkbench, { props: { transcriptBlocks: blocks }, attachTo: document.body })
   const paragraphs = wrapper.findAll('.transcript-block p').map(p => p.element as HTMLElement)
   select(paragraphs)
