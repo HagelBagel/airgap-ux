@@ -14,7 +14,7 @@ Object.defineProperty(window, 'getSelection', { value: mockGetSelection, writabl
 const originalRangeRect = Range.prototype.getBoundingClientRect as (() => DOMRect) | undefined
 let restoreRange = false
 
-const blocks = [{ segmentId: 'seg-1', speakerId: 'Speaker 1', text: 'Test content' }]
+const blocks = [{ segmentId: 'seg-1', speakerId: 'Speaker 1', text: 'selected text' }]
 
 // Opens the menu with keyboard events only: no mouse events are fired.
 async function openWithKeyboard() {
@@ -29,6 +29,15 @@ describe('ResearchWorkbench - create a job card from the keyboard', () => {
     mockGetSelection.mockReturnValue({
       isCollapsed: false,
       toString: () => 'selected text',
+      // A real range over the paragraph, as the browser gives for a selection inside it
+      rangeCount: 1,
+      getRangeAt: () => {
+        const range = document.createRange()
+        range.selectNodeContents(document.querySelector('.transcript-block p')!)
+        // jsdom has no layout
+        range.getBoundingClientRect = () => new DOMRect(0, 0, 0, 0)
+        return range
+      },
       removeAllRanges: vi.fn()
     })
   })
@@ -76,7 +85,7 @@ describe('ResearchWorkbench - create a job card from the keyboard', () => {
 
     await wrapper.find('.floating-menu button').trigger('click')
 
-    expect(mockCreateManualCard).toHaveBeenCalledWith('selected text', 'Speaker 1')
+    expect(mockCreateManualCard).toHaveBeenCalledWith('selected text', 'Speaker 1', { segmentId: 'seg-1', startOffset: 0, endOffset: 13 })
     expect(wrapper.find('.floating-menu').exists()).toBe(false)
   })
 
@@ -134,6 +143,6 @@ describe('ResearchWorkbench - create a job card from the keyboard', () => {
     await wrapper.find('.transcript-block p').trigger('keyup', { key: 'a', ctrlKey: true })
     await wrapper.find('.floating-menu button').trigger('click')
 
-    expect(mockCreateManualCard).toHaveBeenCalledWith('First block', 'Speaker 1')
+    expect(mockCreateManualCard).toHaveBeenCalledWith('First block', 'Speaker 1', { segmentId: 'seg-1', startOffset: 0, endOffset: 11 })
   })
 })

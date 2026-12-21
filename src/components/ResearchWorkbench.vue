@@ -134,31 +134,44 @@ function scrollToEvidence(cardId: string): void {
   }
 }
 
-// Text of the selection limited to the paragraph, so other blocks' text is never attributed to this speaker
-function selectedTextWithin(selection: Selection, paragraph: HTMLElement): string {
-  if (!selection.rangeCount) return selection.toString().trim()
+// The selection clipped to the paragraph, so other blocks' text is never attributed to this speaker.
+// A range that starts or ends outside every block, or ends at the very start of the next block (triple-click),
+// is clipped to this block. A range that starts in this block and reaches into the text of another block gives null.
+function clippedRange(selection: Selection, paragraph: HTMLElement): Range | null {
+  if (!selection.rangeCount) return null
   const range = selection.getRangeAt(0).cloneRange()
   const bounds = document.createRange()
   bounds.selectNodeContents(paragraph)
-  if (range.compareBoundaryPoints(Range.START_TO_START, bounds) < 0) range.setStart(bounds.startContainer, bounds.startOffset)
-  if (range.compareBoundaryPoints(Range.END_TO_END, bounds) > 0) range.setEnd(bounds.endContainer, bounds.endOffset)
-  return range.toString().trim()
+  const startsInside = paragraph.contains(range.startContainer)
+  if (!startsInside || range.compareBoundaryPoints(Range.START_TO_START, bounds) < 0) range.setStart(bounds.startContainer, bounds.startOffset)
+  if (range.compareBoundaryPoints(Range.END_TO_END, bounds) > 0) {
+    const endNode = range.endContainer
+    const endParagraph = (endNode instanceof Element ? endNode : endNode.parentElement)?.closest('.transcript-block p') ?? null
+    if (startsInside && endParagraph && endParagraph !== paragraph) {
+      const intoOther = document.createRange()
+      intoOther.selectNodeContents(endParagraph)
+      intoOther.setEnd(endNode, range.endOffset)
+      if (intoOther.toString().length > 0) return null
+    }
+    range.setEnd(bounds.endContainer, bounds.endOffset)
+  }
+  return range
 }
 
-// Shared by mouse and keyboard: read the selection inside the paragraph and open the menu. Returns false if nothing is selected.
-// Where the selection sits in the block's segment text; undefined when it reaches outside this block
-function selectionLocation(selection: Selection, paragraph: HTMLElement, segmentId: string, text: string): { segmentId: string, startOffset: number, endOffset: number } | undefined {
-  if (!selection.rangeCount) return undefined
-  const range = selection.getRangeAt(0)
-  if (!paragraph.contains(range.startContainer) || !paragraph.contains(range.endContainer)) return undefined
+// Trimmed text of the clipped selection and where it starts in the block's segment text
+function selectionInBlock(selection: Selection, paragraph: HTMLElement): { text: string, startOffset: number } | null {
+  const range = clippedRange(selection, paragraph)
+  if (!range) return null
+  const raw = range.toString()
+  const text = raw.trim()
   const before = document.createRange()
   before.selectNodeContents(paragraph)
   before.setEnd(range.startContainer, range.startOffset)
-  const raw = range.toString()
-  const startOffset = before.toString().length + (raw.length - raw.trimStart().length)
-  return { segmentId, startOffset, endOffset: startOffset + text.length }
+  return { text, startOffset: before.toString().length + (raw.length - raw.trimStart().length) }
 }
 
+// Shared by mouse and keyboard: read the selection inside the paragraph and open the menu.
+// Returns false if nothing is selected or no card could be made from it (then the menu stays closed).
 function openMenuForSelection(block: TranscriptBlock, paragraph: HTMLElement, position: () => { x: number, y: number }): boolean {
   const selection = window.getSelection()
   if (!selection || selection.isCollapsed) {
@@ -167,12 +180,15 @@ function openMenuForSelection(block: TranscriptBlock, paragraph: HTMLElement, po
     return false
   }
 
-  const text = selectedTextWithin(selection, paragraph)
-  if (!text) return false
+  const found = selectionInBlock(selection, paragraph)
+  if (!found || !found.text) {
+    showFloatingMenu.value = false
+    return false
+  }
 
-  selectedText.value = text
+  selectedText.value = found.text
   selectedSpeakerId.value = block.speakerId
-  selectedLocation.value = selectionLocation(selection, paragraph, block.segmentId, text)
+  selectedLocation.value = { segmentId: block.segmentId, startOffset: found.startOffset, endOffset: found.startOffset + found.text.length }
   floatingMenuPosition.value = position()
   showFloatingMenu.value = true
   return true
@@ -194,7 +210,7 @@ function handleKeyboardSelection(event: KeyboardEvent, block: TranscriptBlock): 
   const paragraph = event.currentTarget as HTMLElement
   const selection = window.getSelection()
   // After the menu was dismissed, only an actual change of the selection reopens it
-  if (selection && !selection.isCollapsed && dismissedText && selectedTextWithin(selection, paragraph) === dismissedText) return
+  if (selection && !selection.isCollapsed && dismissedText && selectionInBlock(selection, paragraph)?.text === dismissedText) return
 
   const opened = openMenuForSelection(block, paragraph, () => {
     const rangeRect = selection?.rangeCount ? selection.getRangeAt(0).getBoundingClientRect() : null
@@ -232,9 +248,13 @@ function handleMenuFocusOut(event: FocusEvent): void {
 
 function createCard(): void {
   const returnTarget = document.activeElement === createCardButton.value ? focusReturnTarget : null
-  // A selection reaching outside its block has no location, and the store creates no card for it
-  if (selectedLocation.value) store.createManualCard(selectedText.value, selectedSpeakerId.value, selectedLocation.value)
-  else store.createManualCard(selectedText.value, selectedSpeakerId.value)
+  const location = selectedLocation.value
+  if (!location) {
+    // No card can be made without a segment to point at, so nothing is announced
+    resetMenu()
+    return
+  }
+  store.createManualCard(selectedText.value, selectedSpeakerId.value, location)
   // Clear first so that screen readers announce every creation, not just the first
   announcement.value = ''
   void nextTick(() => { announcement.value = 'Job card created from the selected text' })
