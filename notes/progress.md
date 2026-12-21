@@ -998,14 +998,19 @@ CSS correctly code-split: `ResearchDashboard-*.css` (11.5 kB) emitted separately
 ## 2026-12-21 - HFP-014: evidence points at a segment and offsets (#37)
 
 ### Files changed
-- `src/domain/types.ts`: `SpeakerSegment.id`; `Evidence` gets `segmentId`, `startOffset`, `endOffset` (`text` stays a cached copy).
-- `src/domain/evidence/locateEvidence.ts` (new): exact, then case-insensitive, then word-overlap (at least 60%) placement; returns null for invented quotes.
-- `src/workers/ai.worker.ts`: uses `locateEvidence`, drops unplaceable quotes, falls back to the turn's own segments; the deterministic fallback cards use it too. `matchQuoteToSegment` is gone.
-- `src/services/ai/mockData.ts`: segment ids; evidence built from exact substrings (mock-1..4 wording shortened where it was not contiguous).
-- `ResearchWorkbench.vue`: blocks carry `segmentId`; highlight marks the offsets (checked against the cached text); `scrollToEvidence` matches by segment id. `splitByRanges` added to `splitHighlights.ts`.
-- `JobCardEvidencePanel.vue` reads the quote from the segment by offsets (optional `segments` prop, passed by `JobCard.vue`).
-- `useResearchStore.createManualCard` locates the selection in the project's segments; no match means no evidence.
+- `src/domain/types.ts`: `SpeakerSegment.id`; `Evidence` gets `segmentId`, `startOffset`, `endOffset` (end exclusive, into the segment text) and `match: 'exact' | 'approximate'`. `text` stays a cached copy.
+- `src/domain/evidence/` (new): `locateEvidence` (exact, then case-insensitive with offsets mapped back per character, then word overlap of at least 60%, which is `approximate`; an invented quote gives null), `placeQuotes` (places quotes within the speaker's own turn only, drops the rest), `evidenceQuote` (the slice when it equals `text`, else the cached text).
+- `src/workers/ai.worker.ts`: uses `placeQuotes`; an outcome with no placed evidence is dropped; the whole-turn guess and `matchQuoteToSegment` are gone; if every outcome is dropped, the deterministic fallback cards are used.
+- `src/services/ai/mockData.ts`: segment ids `seg-1`..`seg-5`; evidence built from exact substrings (mock-4 wording shortened).
+- `ResearchWorkbench.vue`: blocks carry `segmentId`; highlight by offsets via `splitByRanges` (moved to `src/domain/transcript/splitByRanges.ts`; `splitHighlights` deleted); `scrollToEvidence` matches by segment id; a manual card passes the selection's segment and offsets.
+- `JobCardEvidencePanel.vue` shows `evidenceQuote` (segments passed by `JobCard.vue`).
+- `useResearchStore.createManualCard(text, speakerId, location?)`: no location, or offsets that don't slice to the text, means no card.
 - `ResearchDashboard.vue` maps the stored segment id through to the worker.
 
+### Key decisions
+- Owner chose option (a) for evidence that can't be placed exactly: flag word-overlap matches `approximate`, no whole-turn guess, drop outcomes without evidence.
+- The prompt doesn't ask the model for ids or offsets (a 0.5B model can't count them); a text search in the turn is the main path.
+- Built through the agent pipeline: A1, A2, A3, one fix round (S1-S6, P1 a, P2, P4). Skipped: S7, S8, P3 (task list), P5. The re-review found a regression in manual card creation, open in the PR.
+
 ### Next steps
-- Manual cards from a selection spanning several segments get no evidence; see task list.
+- Fix the open findings in the PR (keyboard and triple-click Create Card), then HFP-015 (#38) once this is merged.

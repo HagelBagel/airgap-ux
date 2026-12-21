@@ -68,6 +68,7 @@ Known simplifications, taken on purpose. Fixed in the refactor pass of the block
 - **`useProjectsStore.reset()` clearing `inFlight` is untested.** Without it, a `load()` started after a reset, while the old request is still pending, would join the stale promise and load nothing. (HFP-025, 11 Dec)
 - **Workbench colours checked by numbers, not by eye.** HFP-023 contrast ratios were computed from the token hex values; nobody has looked at the new green button, highlight fill and underline in a browser. (HFP-023, 10 Dec)
 - **Keyboard "Create Card" has gaps in its tests.** `ResearchWorkbench.keyboard.spec.ts` mocks `getSelection` (jsdom has no real selection or Tab order). Untested: limiting the card text to the paragraph on the mouse path, mouse-created cards not moving focus, Tab out of the menu closing it, a null `relatedTarget` on focusout being ignored, and real screen-reader output. (HFP-022, 10 Dec)
+- **The worker's evidence rules have no spec.** `ai.worker.ts` isn't unit-testable (it imports transformers and uses `self`), so dropping an outcome with no placed evidence and falling back to the deterministic cards are untested; `placeQuotes` is tested on its own. Extract the card-building into a pure module? (HFP-014, 21 Dec)
 - **Upload error path not checked for transcript text in logs.** HFP-028 tests that the metadata block reaches no log on a successful upload; a failing upload (`server/src/app.ts` logs the error) is untested. Today the error carries no text. (HFP-028, 21 Dec)
 
 ## Trade-offs and debugging (8 Mar – 11 Apr)
