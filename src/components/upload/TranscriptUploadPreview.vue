@@ -35,8 +35,10 @@ function confirm(): void {
     </ul>
     <p v-else class="upload-preview__none">No speakers found. The text is stored as one block without a speaker.</p>
     <p class="upload-preview__hint">
-      Each of these names is replaced by a label such as P1 before the transcript is stored. A line like
-      "What I need: speed" counts as a speaker too, and its words are lost.
+      Each of these names is replaced by a label such as P1 before the transcript is stored.
+      <template v-if="!analysis.timestamped">
+        A line like "What I need: speed" counts as a speaker too, and its words are lost.
+      </template>
     </p>
 
     <div v-if="analysis.metadataBlock" class="upload-preview__block" data-testid="metadata-block">
@@ -114,6 +116,11 @@ function confirm(): void {
 .upload-preview__none {
   font-size: var(--text-sm);
   color: var(--color-text-muted);
+}
+
+.upload-preview__block {
+  display: grid;
+  gap: var(--space-2);
 }
 
 .upload-preview__block-text {

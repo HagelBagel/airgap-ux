@@ -14,7 +14,10 @@ const SPEAKER_LINE = /^([\p{L}\p{N}][\p{L}\p{M}\p{N}_ .'-]{0,39}):(.*)$/su;
 
 // "Name [m:ss]:", "Name [mm:ss]:" or "Name [h:mm:ss]:". The name follows the
 // same rules as above; the text may follow the colon or start on the next line.
-const TIMESTAMPED_LINE = /^([\p{L}\p{N}][\p{L}\p{M}\p{N}_ .'-]{0,39}?)\s*(\[\d{1,3}:\d{2}(?::\d{2})?\]):(.*)$/su;
+const TIMESTAMPED_LINE = /^([\p{L}\p{N}][\p{L}\p{M}\p{N}_ .'-]{0,39}?)\s*(\[(?:[0-5]?\d:[0-5]\d|\d:[0-5]\d:[0-5]\d)\]):(.*)$/su;
+
+/** Which prefix forms to recognise: both, only "Name [00:07]:", or only "Name:". */
+export type PrefixMode = 'any' | 'timestamped' | 'plain';
 
 export interface SpeakerPrefix {
   /** The name as written, without surrounding spaces. */
@@ -40,7 +43,7 @@ export interface TranscriptLine {
  */
 export function matchSpeakerPrefix(
   line: string,
-  mode: 'any' | 'timestamped' | 'plain' = 'any',
+  mode: PrefixMode = 'any',
 ): SpeakerPrefix | null {
   const leading = line.length - line.trimStart().length;
   if (mode !== 'plain') {
@@ -65,9 +68,14 @@ export function matchSpeakerPrefix(
   };
 }
 
-/** True when at least one line starts with a timestamped prefix ("MG [00:07]:"). */
-export function hasTimestampedPrefixes(text: string): boolean {
-  return splitLines(text).some(line => matchSpeakerPrefix(line.text, 'timestamped') !== null);
+/**
+ * The one place that decides how a file is read: 'timestamped' when at least
+ * one line starts with a timestamped prefix ("MG [00:07]:"), else 'plain'.
+ */
+export function prefixModeFor(text: string): 'timestamped' | 'plain' {
+  return splitLines(text).some(line => matchSpeakerPrefix(line.text, 'timestamped') !== null)
+    ? 'timestamped'
+    : 'plain';
 }
 
 /**
@@ -83,9 +91,9 @@ export interface SpeakerTextAnalysis {
 }
 
 export function analyzeSpeakerText(text: string): SpeakerTextAnalysis {
+  if (prefixModeFor(text) === 'plain') return { timestamped: false, metadataBlock: '', untimestampedLines: [] };
   const lines = splitLines(text);
   const first = lines.findIndex(line => matchSpeakerPrefix(line.text, 'timestamped') !== null);
-  if (first === -1) return { timestamped: false, metadataBlock: '', untimestampedLines: [] };
   return {
     timestamped: true,
     metadataBlock: lines.slice(0, first).map(l => l.text).join('\n').trim(),
@@ -133,9 +141,9 @@ export interface DetectedSpeaker {
  */
 export function detectSpeakers(text: string): DetectedSpeaker[] {
   const seen = new Map<string, DetectedSpeaker>();
-  const timestamped = hasTimestampedPrefixes(text);
+  const mode = prefixModeFor(text);
   for (const line of splitLines(text)) {
-    const prefix = matchSpeakerPrefix(line.text, timestamped ? 'timestamped' : 'plain');
+    const prefix = matchSpeakerPrefix(line.text, mode);
     if (!prefix) continue;
     const key = speakerKey(prefix.name);
     if (!seen.has(key)) seen.set(key, { name: prefix.name, key });
@@ -154,12 +162,12 @@ export function detectSpeakers(text: string): DetectedSpeaker[] {
 export function replaceSpeakerPrefixes(text: string, labelFor: (_name: string) => string): string {
   let out = '';
   let copiedTo = 0;
-  const timestamped = hasTimestampedPrefixes(text);
+  const mode = prefixModeFor(text);
   let seenPrefix = false;
   for (const line of splitLines(text)) {
-    const prefix = matchSpeakerPrefix(line.text, timestamped ? 'timestamped' : 'plain');
+    const prefix = matchSpeakerPrefix(line.text, mode);
     if (!prefix) continue;
-    if (timestamped && !seenPrefix) copiedTo = line.start + prefix.start;
+    if (mode === 'timestamped' && !seenPrefix) copiedTo = line.start + prefix.start;
     seenPrefix = true;
     out += text.slice(copiedTo, line.start + prefix.start) + labelFor(prefix.name) + (prefix.timestamp ? ` ${prefix.timestamp}:` : ':');
     copiedTo = line.start + prefix.end;
