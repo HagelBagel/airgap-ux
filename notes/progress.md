@@ -1020,11 +1020,12 @@ CSS correctly code-split: `ResearchDashboard-*.css` (11.5 kB) emitted separately
 ### Files changed
 - `src/domain/opportunity/cardScores.ts` (new, with spec): `deriveCardScores` gives averages, opportunity score and tension from the per-participant ratings; an override wins per field.
 - `src/domain/types.ts`: `JobCard.importanceOverride` / `satisfactionOverride` (nullable).
-- `src/stores/useResearchStore.ts`: `mergeCards` merges per `speakerId` (primary's rating wins, other card's evidence appended, new participants moved over); `refreshScores` is the only writer of the card-level numbers (analysis result, merge, slider); `updateCardScore` now sets the override.
+- `src/stores/useResearchStore.ts`: `mergeCards` merges per `speakerId` in `cardIds` order (primary's rating wins, the other cards' evidence is appended without duplicates, new participants are moved over; the first card listed wins for a participant on two merged cards). `refreshScores` is the only writer of the card-level numbers (analysis result via `withDerivedScores`, formerly `applyVariance`; merge; slider; manual card). `updateCardScore` now sets the override.
 
 ### Key decisions
 - The card-level fields stay on the type (UI and export read them) but are only written by `refreshScores`.
-- On a merge the primary's override survives; if it has none, the first merged card's override is kept.
+- Owner decision: on a merge only the primary card's override counts; the merged cards' overrides are dropped.
+- Built through the agent pipeline: A1, A2, A3, one fix round (S2, S4, P1, P3 a, P4). Skipped: S1 (in shortcuts), S3, S6, P2 (task list), S5 (moot after P3), P5.
 
 ### Next steps
 - Sliders still set an override with no way to clear it; the existing task-list item about `override_*` covers the API side.
