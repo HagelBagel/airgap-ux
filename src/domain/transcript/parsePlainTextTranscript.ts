@@ -4,7 +4,7 @@
  */
 
 import type { SpeakerSegment } from '../types.ts';
-import { matchSpeakerPrefix, splitLines } from './speakerPrefix.ts';
+import { hasTimestampedPrefixes, matchSpeakerPrefix, splitLines } from './speakerPrefix.ts';
 
 /** Speaker used for text that appears before the first "Name:" line. */
 export const UNKNOWN_SPEAKER = 'Unknown';
@@ -29,9 +29,10 @@ export interface LocatedSegment {
 export function parseTranscriptWithOffsets(transcript: string): LocatedSegment[] {
   const segments: LocatedSegment[] = [];
   let current: LocatedSegment | null = null;
+  const timestamped = hasTimestampedPrefixes(transcript);
 
   for (const line of splitLines(transcript)) {
-    const prefix = matchSpeakerPrefix(line.text);
+    const prefix = matchSpeakerPrefix(line.text, timestamped ? 'timestamped' : 'plain');
     // The part of the line that is spoken text: everything after the prefix.
     const from = prefix ? prefix.end : 0;
     const body = line.text.slice(from);

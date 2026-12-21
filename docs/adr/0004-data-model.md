@@ -56,6 +56,13 @@ Decided 2026-12-19 (HFP-010, #33). Before storing anything, the server replaces 
 
 A prefix is what `parsePlainTextTranscript` recognises: a line that starts with a letter or digit, followed by up to 39 more letters, combining marks (so `é` written as `e` plus an accent counts), digits, spaces or `_ . ' -`, then a colon. Lines end at `\n`, `\r\n` or a lone `\r`; U+2028 and U+2029 do not end a line. Names that differ only in case, surrounding spaces or Unicode form (decomposed or precomposed accents) are the same speaker. The promise covers only those. `[00:01] Ana:`, `Ana (Acme):` and prefixes over 40 characters are not recognised and are stored as written; `00:12 Ana: hi` is recognised as speaker `00` and leaves `12 Ana: hi`. The reverse also happens: `What I need: speed` is taken for a speaker, becomes `P2: speed`, and the words before the colon are lost for good, because the original is not kept. So the upload screen lists the detected speakers before anything is stored, and the researcher can cancel.
 
+**Timestamped speakers and a metadata block** (amended 2026-12-21, HFP-028, #84). A prefix can also be `Name [m:ss]:`, `Name [mm:ss]:` or `Name [h:mm:ss]:`, with the text after the colon or on the next line. The name is the part before the bracket and follows the rules above. The timestamp is kept: `MG [00:07]:` is stored as `P2 [00:07]:`, and `segments.text` holds neither name nor timestamp.
+
+- **Files with timestamps.** If a file has at least one timestamped prefix, only timestamped prefixes count as speakers in that file. `Status:`, `Source:` and a spoken `One thing: it is slow` are ordinary text. A turn whose timestamp is missing (`Ana: hi`) therefore keeps its name as written; the upload screen lists such lines and says so.
+- **The metadata block is not stored.** Text before the first timestamped prefix (title, status, source lines) is dropped before storing: not in `raw_text`, not as a segment, not logged. `start_char` / `end_char` point into the stored `raw_text`, which no longer has the block. `content_hash` is still of the text as received, including the block. The upload screen shows the block marked as not stored.
+- **Files without timestamps** behave as before, including text before the first speaker, which is stored as a segment without a speaker.
+- Timestamps are not saved in their own column or shown in the app yet. `[00:01] Ana:` and `Ana (Acme):` are still not recognised.
+
 Files that already use `P1:`-style prefixes are renumbered, so mentions in the text ("as P2 said") may point to someone else.
 
 Rejected for this decision:

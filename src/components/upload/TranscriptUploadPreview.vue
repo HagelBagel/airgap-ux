@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { detectSpeakers } from '../../domain/transcript/speakerPrefix'
+import { analyzeSpeakerText, detectSpeakers } from '../../domain/transcript/speakerPrefix'
 
 const props = defineProps<{
   filename: string
@@ -17,6 +17,7 @@ const emit = defineEmits<{
 // The same recognition the server uses to replace names, so this list covers
 // every prefix that will be replaced. The names stay in memory only.
 const speakers = computed(() => detectSpeakers(props.text))
+const analysis = computed(() => analyzeSpeakerText(props.text))
 
 function confirm(): void {
   if (!props.busy) emit('confirm')
@@ -37,6 +38,20 @@ function confirm(): void {
       Each of these names is replaced by a label such as P1 before the transcript is stored. A line like
       "What I need: speed" counts as a speaker too, and its words are lost.
     </p>
+
+    <div v-if="analysis.metadataBlock" class="upload-preview__block" data-testid="metadata-block">
+      <h3 class="upload-preview__subtitle">Text before the first speaker (not stored)</h3>
+      <pre class="upload-preview__block-text">{{ analysis.metadataBlock }}</pre>
+    </div>
+
+    <div v-if="analysis.untimestampedLines.length" class="upload-preview__warning">
+      <p data-testid="untimestamped-speaker-warning">
+        These lines look like a speaker but have no timestamp, so they are stored as written:
+      </p>
+      <ul>
+        <li v-for="(line, i) in analysis.untimestampedLines" :key="i" data-testid="untimestamped-speaker-line">{{ line }}</li>
+      </ul>
+    </div>
 
     <p class="upload-preview__warning" data-testid="stored-as-written-warning">
       Names said inside the text, and names in the file name or the title, are stored as written. So are
@@ -97,6 +112,15 @@ function confirm(): void {
 
 .upload-preview__hint,
 .upload-preview__none {
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.upload-preview__block-text {
+  max-height: 10rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   font-size: var(--text-sm);
   color: var(--color-text-muted);
 }
