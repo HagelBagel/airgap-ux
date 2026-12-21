@@ -105,7 +105,7 @@ export const useResearchStore = defineStore('research', () => {
         processingDetail.value = p.detail ?? '';
       });
       if (myRun !== runId) return;
-      const jobCards = applyVariance(result.jobCards);
+      const jobCards = withDerivedScores(result.jobCards);
       ensureProject();
       currentProject.value!.jobCards = jobCards;
       usedFallback.value     = result.usedFallback;
@@ -212,9 +212,10 @@ export const useResearchStore = defineStore('research', () => {
     const newCard: JobCard = {
       id: crypto.randomUUID(),
       description: 'Manual Entry',
-      averageImportance: 5,
-      averageSatisfaction: 5,
-      opportunityScore: computeOpportunityScore(5, 5),
+      // Placeholders; refreshScores derives the real numbers from the rating below.
+      averageImportance: 0,
+      averageSatisfaction: 0,
+      opportunityScore: 0,
       hasTension: false,
       evidence,
       speakerOutcomes: [{
@@ -228,6 +229,7 @@ export const useResearchStore = defineStore('research', () => {
       hasBeenManuallyEdited: true,
     };
     
+    refreshScores(newCard);
     currentProject.value!.jobCards.push(newCard);
   }
 
@@ -297,27 +299,36 @@ export const useResearchStore = defineStore('research', () => {
     const primaryCard = currentProject.value.jobCards.find(c => c.id === primaryId);
     if (!primaryCard) return;
 
-    // Collect all secondary cards and their evidence
-    const cardsToMerge = currentProject.value.jobCards.filter(c =>
-      secondaryIds.has(c.id),
-    );
+    // Merged cards, in the order of cardIds (the earlier one wins a clash).
+    const cardsToMerge = cardIds.slice(1)
+      .map(id => currentProject.value!.jobCards.find(c => c.id === id))
+      .filter((c): c is JobCard => c !== undefined && c !== primaryCard);
 
     // ADR 0004: per participant, the primary card's rating wins and the merged
     // card's excerpts move onto it; a participant only on a merged card moves over.
+    const keyOf = (e: Evidence) => `${e.segmentId}:${e.startOffset}:${e.endOffset}`;
+    const addNew = (target: Evidence[], extra: Evidence[]) => {
+      const seen = new Set(target.map(keyOf));
+      for (const e of extra) {
+        if (!seen.has(keyOf(e))) { target.push(e); seen.add(keyOf(e)); }
+      }
+    };
     const outcomes = primaryCard.speakerOutcomes.map(o => ({ ...o, evidence: [...o.evidence] }));
+    const cardEvidence = [...primaryCard.evidence];
     for (const card of cardsToMerge) {
       for (const o of card.speakerOutcomes) {
         const mine = outcomes.find(x => x.speakerId === o.speakerId);
-        if (mine) mine.evidence.push(...o.evidence);
+        if (mine) addNew(mine.evidence, o.evidence);
         else outcomes.push({ ...o, evidence: [...o.evidence] });
       }
+      addNew(cardEvidence, card.evidence);
     }
 
-    primaryCard.evidence = [...primaryCard.evidence, ...cardsToMerge.flatMap(c => c.evidence)];
+    primaryCard.evidence = cardEvidence;
     primaryCard.speakerOutcomes = outcomes;
-    // An override on the primary survives; otherwise the first merged card's one is kept.
-    primaryCard.importanceOverride ??= cardsToMerge.find(c => c.importanceOverride != null)?.importanceOverride;
-    primaryCard.satisfactionOverride ??= cardsToMerge.find(c => c.satisfactionOverride != null)?.satisfactionOverride;
+    // Only the primary card's override counts; a merged card's is dropped.
+    primaryCard.importanceOverride = primaryCard.importanceOverride ?? null;
+    primaryCard.satisfactionOverride = primaryCard.satisfactionOverride ?? null;
     refreshScores(primaryCard);
     primaryCard.hasBeenManuallyEdited = true;
 
@@ -350,7 +361,7 @@ export const useResearchStore = defineStore('research', () => {
     Object.assign(card, deriveCardScores(card));
   }
 
-  function applyVariance(jobCards: JobCard[]): JobCard[] {
+  function withDerivedScores(jobCards: JobCard[]): JobCard[] {
     return jobCards.map(card => {
       if (!card.speakerOutcomes.length) return card;
       const copy = { ...card };

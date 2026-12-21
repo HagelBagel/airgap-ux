@@ -162,3 +162,10 @@ DONE 00001 - Update existing unit tests
 - [ ] `npm run code-quality` does not run `server/`'s own `type-check` (`tsc -p .`), so server type errors only show if someone runs it by hand. Add it to `code-quality` or CI (found in HFP-027 review, 2026-12-10)
 - [ ] Agent pipeline skill, step 6: findings the wrap-up covers (progress log, task-list tick, PR body) go in a separate "Bookkeeping" list, not the S/P triage lists (owner, 2026-12-10)
 - [ ] Mock Mode analysing an uploaded transcript returns evidence with the mock ids seg-1..5, so nothing is highlighted (HFP-014 review P3)
+
+## Found in the HFP-015 review
+
+- [ ] The worker still computes the card numbers by hand in three places (`ai.worker.ts` ~263, 300, 330), and the store overwrites them (HFP-015 review)
+- [ ] `SpeakerOutcome.opportunityScore` is still stored per rating; ADR 0004 says scores are computed, not stored (HFP-015 review)
+- [ ] Evidence lives on both `card.evidence` and `outcome.evidence`, kept in step by hand in `mergeCards` (HFP-015 review)
+- [ ] Manual Create Card clips a selection that starts in another block instead of refusing it: a drag from the middle of block A into B makes a card from B's part (`ResearchWorkbench.vue` ~145; found in the HFP-014 re-review) (HFP-015 review)
