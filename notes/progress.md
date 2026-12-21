@@ -1010,7 +1010,7 @@ CSS correctly code-split: `ResearchDashboard-*.css` (11.5 kB) emitted separately
 ### Key decisions
 - Owner chose option (a) for evidence that can't be placed exactly: flag word-overlap matches `approximate`, no whole-turn guess, drop outcomes without evidence.
 - The prompt doesn't ask the model for ids or offsets (a 0.5B model can't count them); a text search in the turn is the main path.
-- Built through the agent pipeline: A1, A2, A3, one fix round (S1-S6, P1 a, P2, P4). Skipped: S7, S8, P3 (task list), P5. The re-review found a regression in manual card creation, open in the PR.
+- Built through the agent pipeline: A1, A2, A3, one fix round (S1-S6, P1 a, P2, P4). Skipped: S7, S8, P3 (task list), P5. The re-review found that Create Card made no card for Ctrl+A or a triple-click; an extra, owner-approved round fixed it (one clipped range gives the card text and its location; nothing is announced without a card).
 
 ### Next steps
-- Fix the open findings in the PR (keyboard and triple-click Create Card), then HFP-015 (#38) once this is merged.
+- Open in the PR: a selection that starts in another block is clipped instead of refused. Then HFP-015 (#38) once this is merged.
