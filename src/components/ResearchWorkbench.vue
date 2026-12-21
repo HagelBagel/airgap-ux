@@ -5,7 +5,7 @@
         <div v-for="block in transcriptBlocks" :key="block.segmentId" class="transcript-block" :data-segment-id="block.segmentId">
           <span class="speaker-id">{{ block.speakerId }}</span>
           <!-- Keep the contents of this <p> on one line: whitespace between the <mark>/<span> nodes would render as extra spaces in the transcript text. -->
-          <p ref="transcriptParagraphs" tabindex="0" @mouseup="handleSelection($event, block.speakerId)" @keyup="handleKeyboardSelection($event, block.speakerId)"><component :is="segment.highlighted ? 'mark' : 'span'" v-for="(segment, segmentIndex) in highlightSegments(block)" :key="segmentIndex" :class="{ 'highlight-active': segment.highlighted }">{{ segment.text }}</component></p>
+          <p ref="transcriptParagraphs" tabindex="0" @mouseup="handleSelection($event, block)" @keyup="handleKeyboardSelection($event, block)"><component :is="segment.highlighted ? 'mark' : 'span'" v-for="(segment, segmentIndex) in highlightSegments(block)" :key="segmentIndex" :class="{ 'highlight-active': segment.highlighted }">{{ segment.text }}</component></p>
         </div>
       </div>
     </div>
@@ -47,7 +47,9 @@
 import { computed, nextTick, ref } from 'vue'
 import JobCardsTable from './job-cards/JobCardsTable.vue'
 import { useResearchStore } from '../stores/useResearchStore'
-import { splitByRanges, type HighlightSegment } from '../domain/transcript/splitHighlights'
+import { splitByRanges, type HighlightSegment } from '../domain/transcript/splitByRanges'
+import { evidenceQuote } from '../domain/evidence/evidenceQuote'
+import type { Evidence } from '../domain/types'
 
 interface TranscriptBlock {
   segmentId: string
@@ -76,16 +78,18 @@ const showFloatingMenu = ref(false)
 const floatingMenuPosition = ref({ x: 0, y: 0 })
 const selectedText = ref('')
 const selectedSpeakerId = ref('')
+const selectedLocation = ref<{ segmentId: string, startOffset: number, endOffset: number } | undefined>(undefined)
 const createCardButton = ref<HTMLButtonElement | null>(null)
 const transcriptParagraphs = ref<HTMLElement[]>([])
 const announcement = ref('')
 let focusReturnTarget: HTMLElement | null = null
 let dismissedText = ''
 
-// Evidence counts only if its offsets still slice the segment text back to the cached text
-function evidenceRanges(block: TranscriptBlock, evidence: readonly { segmentId: string, startOffset: number, endOffset: number, text: string }[]): Array<[number, number]> {
+// Evidence counts only if its offsets still slice the segment text back to the cached text (then evidenceQuote is the slice)
+function evidenceRanges(block: TranscriptBlock, evidence: readonly Evidence[]): Array<[number, number]> {
+  const segment = { id: block.segmentId, text: block.text }
   return evidence
-    .filter(e => e.segmentId === block.segmentId && block.text.slice(e.startOffset, e.endOffset) === e.text)
+    .filter(e => e.segmentId === block.segmentId && evidenceQuote(e, segment) === segment.text.slice(e.startOffset, e.endOffset))
     .map(e => [e.startOffset, e.endOffset])
 }
 
@@ -142,7 +146,20 @@ function selectedTextWithin(selection: Selection, paragraph: HTMLElement): strin
 }
 
 // Shared by mouse and keyboard: read the selection inside the paragraph and open the menu. Returns false if nothing is selected.
-function openMenuForSelection(speakerId: string, paragraph: HTMLElement, position: () => { x: number, y: number }): boolean {
+// Where the selection sits in the block's segment text; undefined when it reaches outside this block
+function selectionLocation(selection: Selection, paragraph: HTMLElement, segmentId: string, text: string): { segmentId: string, startOffset: number, endOffset: number } | undefined {
+  if (!selection.rangeCount) return undefined
+  const range = selection.getRangeAt(0)
+  if (!paragraph.contains(range.startContainer) || !paragraph.contains(range.endContainer)) return undefined
+  const before = document.createRange()
+  before.selectNodeContents(paragraph)
+  before.setEnd(range.startContainer, range.startOffset)
+  const raw = range.toString()
+  const startOffset = before.toString().length + (raw.length - raw.trimStart().length)
+  return { segmentId, startOffset, endOffset: startOffset + text.length }
+}
+
+function openMenuForSelection(block: TranscriptBlock, paragraph: HTMLElement, position: () => { x: number, y: number }): boolean {
   const selection = window.getSelection()
   if (!selection || selection.isCollapsed) {
     showFloatingMenu.value = false
@@ -154,14 +171,15 @@ function openMenuForSelection(speakerId: string, paragraph: HTMLElement, positio
   if (!text) return false
 
   selectedText.value = text
-  selectedSpeakerId.value = speakerId
+  selectedSpeakerId.value = block.speakerId
+  selectedLocation.value = selectionLocation(selection, paragraph, block.segmentId, text)
   floatingMenuPosition.value = position()
   showFloatingMenu.value = true
   return true
 }
 
-function handleSelection(event: MouseEvent, speakerId: string): void {
-  openMenuForSelection(speakerId, event.currentTarget as HTMLElement, () => ({
+function handleSelection(event: MouseEvent, block: TranscriptBlock): void {
+  openMenuForSelection(block, event.currentTarget as HTMLElement, () => ({
     // Position floating menu near mouse
     x: event.clientX + 10,
     y: event.clientY - 40
@@ -169,7 +187,7 @@ function handleSelection(event: MouseEvent, speakerId: string): void {
 }
 
 // Keyboard selection (Shift+arrows, Ctrl+A, ...): open the menu next to the selection and move focus into it
-function handleKeyboardSelection(event: KeyboardEvent, speakerId: string): void {
+function handleKeyboardSelection(event: KeyboardEvent, block: TranscriptBlock): void {
   // Leaving the menu (Esc) or tabbing through must not reopen it
   if (event.key === 'Escape' || event.key === 'Tab') return
 
@@ -178,7 +196,7 @@ function handleKeyboardSelection(event: KeyboardEvent, speakerId: string): void 
   // After the menu was dismissed, only an actual change of the selection reopens it
   if (selection && !selection.isCollapsed && dismissedText && selectedTextWithin(selection, paragraph) === dismissedText) return
 
-  const opened = openMenuForSelection(speakerId, paragraph, () => {
+  const opened = openMenuForSelection(block, paragraph, () => {
     const rangeRect = selection?.rangeCount ? selection.getRangeAt(0).getBoundingClientRect() : null
     const rect = rangeRect && (rangeRect.width || rangeRect.height) ? rangeRect : paragraph.getBoundingClientRect()
     return { x: rect.left, y: rect.bottom + 4 }
@@ -193,6 +211,7 @@ function resetMenu(): void {
   showFloatingMenu.value = false
   selectedText.value = ''
   selectedSpeakerId.value = ''
+  selectedLocation.value = undefined
   focusReturnTarget = null
 }
 
@@ -213,7 +232,9 @@ function handleMenuFocusOut(event: FocusEvent): void {
 
 function createCard(): void {
   const returnTarget = document.activeElement === createCardButton.value ? focusReturnTarget : null
-  store.createManualCard(selectedText.value, selectedSpeakerId.value)
+  // A selection reaching outside its block has no location, and the store creates no card for it
+  if (selectedLocation.value) store.createManualCard(selectedText.value, selectedSpeakerId.value, selectedLocation.value)
+  else store.createManualCard(selectedText.value, selectedSpeakerId.value)
   // Clear first so that screen readers announce every creation, not just the first
   announcement.value = ''
   void nextTick(() => { announcement.value = 'Job card created from the selected text' })

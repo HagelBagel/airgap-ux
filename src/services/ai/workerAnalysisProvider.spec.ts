@@ -32,7 +32,7 @@ const jobCards: JobCard[] = [{
   averageSatisfaction: 2,
   opportunityScore: 16,
   hasTension: false,
-  evidence: [{ segmentId: 'seg-1', speakerId: 'Speaker_01', text: 'Approvals take days.', startOffset: 0, endOffset: 20, startTime: 0, endTime: 3 }],
+  evidence: [{ segmentId: 'seg-1', speakerId: 'Speaker_01', text: 'Approvals take days.', startOffset: 0, endOffset: 20, match: 'exact', startTime: 0, endTime: 3 }],
   speakerOutcomes: [],
 }]
 

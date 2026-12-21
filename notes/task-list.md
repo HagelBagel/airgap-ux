@@ -58,7 +58,7 @@
 - [ ] Delete dead code `src/components/power-meter/PowerMeter.vue` (nothing imports it; the power meter is dropped, see `notes/project-brief.md`)
 - [x] Fill in root `GLOSSARY.md`. Created in HFP-004 with User and Project only; still missing: transcript, segment, speaker, tag, insight, evidence, job card, desired outcome, opportunity score, tension
 - [x] Add segment ID + offsets to the domain `Evidence` type; worker returns them instead of word-overlap matching (ADR 0004) (HFP-014, #37)
-- [ ] Manual cards (`createManualCard`) get no evidence when the selection is not inside one segment of that speaker (e.g. spans two blocks); pass the selected segment id and offsets from the workbench instead (found in HFP-014)
+- [x] Manual cards (`createManualCard`) get no evidence when the selection is not inside one segment of that speaker (e.g. spans two blocks); pass the selected segment id and offsets from the workbench instead (found in HFP-014)
 - [ ] Rework `mergeCards` to ADR 0004's merge rule (primary card's rating per participant wins) and compute averages from ratings, not from card averages (HFP-015, #38)
 - [ ] Later: move excerpts from an old transcript version to a new one (re-anchor by exact text, flag misses for review)
 - [x] Block 2: decide whether to remove participant names from `raw_text` / segment text on upload (ADR 0004 consequence). Decided 2026-12-19 in HFP-010 (#33): the server replaces recognised speaker prefixes with `P` labels; built in HFP-011 (#34)
@@ -160,3 +160,4 @@ DONE 00002 - Make media player more compact (maybe resizable?) and remove temp g
 DONE 00001 - Update existing unit tests
 - [ ] `npm run code-quality` does not run `server/`'s own `type-check` (`tsc -p .`), so server type errors only show if someone runs it by hand. Add it to `code-quality` or CI (found in HFP-027 review, 2026-12-10)
 - [ ] Agent pipeline skill, step 6: findings the wrap-up covers (progress log, task-list tick, PR body) go in a separate "Bookkeeping" list, not the S/P triage lists (owner, 2026-12-10)
+- [ ] Mock Mode analysing an uploaded transcript returns evidence with the mock ids seg-1..5, so nothing is highlighted (HFP-014 review P3)

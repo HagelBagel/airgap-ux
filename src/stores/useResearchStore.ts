@@ -11,8 +11,7 @@
 import { defineStore } from 'pinia';
 import { ref, readonly } from 'vue';
 
-import { locateEvidence } from '../domain/evidence/locateEvidence';
-import type { JobCard, ProcessingStage, ResearchProject, SpeakerSegment } from '../domain/types';
+import type { Evidence, JobCard, ProcessingStage, ResearchProject, SpeakerSegment } from '../domain/types';
 import { computeOpportunityScore } from '../domain/opportunity/opportunityScore';
 import { averageOutcome, hasTension } from '../domain/opportunity/variance';
 import { MOCK_MODE } from '../featureFlags';
@@ -187,13 +186,30 @@ export const useResearchStore = defineStore('research', () => {
    *
    * @param text - Selected transcript text
    * @param speakerId - ID of the speaker who said the text
+   * @param location - Segment and offsets of the selection; no card is created without it
    */
-  function createManualCard(text: string, speakerId: string): void {
+  function createManualCard(
+    text: string,
+    speakerId: string,
+    location?: { segmentId: string; startOffset: number; endOffset: number },
+  ): void {
+    // Evidence must point at a segment; without a location there is nothing to point at.
+    if (!location) return;
     ensureProject();
     
-    // Evidence must point at a segment; a selection that can't be placed gets no evidence.
-    const placed = locateEvidence(text, currentProject.value!.segments.filter(s => s.speakerId === speakerId));
-    const evidence = placed ? [placed] : [];
+    const segment = currentProject.value!.segments.find(s => s.id === location.segmentId);
+    // The selection must be exactly what the offsets point at.
+    if (!segment || segment.text.slice(location.startOffset, location.endOffset) !== text) return;
+    const evidence: Evidence[] = [{
+      segmentId: segment.id,
+      speakerId,
+      startOffset: location.startOffset,
+      endOffset: location.endOffset,
+      text,
+      match: 'exact',
+      startTime: segment.startTime,
+      endTime: segment.endTime,
+    }];
 
     const newCard: JobCard = {
       id: crypto.randomUUID(),

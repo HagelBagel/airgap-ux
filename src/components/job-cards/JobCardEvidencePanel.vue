@@ -1,19 +1,16 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import type { Evidence } from '../../domain/types'
+import type { Evidence, SpeakerSegment } from '../../domain/types'
+import { evidenceQuote } from '../../domain/evidence/evidenceQuote'
 
 const props = defineProps<{
   evidence: readonly Evidence[]
   /** The transcript's segments. With them, quotes are read from the segment by their offsets. */
-  segments?: readonly { id: string, text: string }[]
+  segments?: readonly Pick<SpeakerSegment, 'id' | 'text'>[]
 }>()
 
-// The quote as the transcript has it: the offsets slice the segment. The cached copy is the fallback
-// when the segment is not at hand or the offsets no longer fit it.
 function quoteOf(item: Evidence): string {
-  const segment = props.segments?.find(s => s.id === item.segmentId)
-  const sliced = segment?.text.slice(item.startOffset, item.endOffset)
-  return sliced ? sliced : item.text
+  return evidenceQuote(item, props.segments?.find(s => s.id === item.segmentId))
 }
 
 const isOpen = ref(false)

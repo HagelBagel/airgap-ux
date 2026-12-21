@@ -23,6 +23,7 @@ import type { Evidence, JobCard, SpeakerOutcome, SpeakerSegment } from '../domai
 import { computeOpportunityScore } from '../domain/opportunity/opportunityScore';
 import { batchSegmentsBySpeaker, type SpeakerBatch } from '../services/ai/jtbdExtractionPipeline';
 import { locateEvidence } from '../domain/evidence/locateEvidence';
+import { placeQuotes } from '../domain/evidence/placeQuotes';
 import { MOCK_JOB_CARDS } from '../services/ai/mockData';
 
 // ─── Transformers.js v3 environment ───────────────────────────────────────────
@@ -140,7 +141,7 @@ async function handleRunJtbdAnalysis(payload: {
  * 3. Sends each block to the LLM and accumulates outcomes from all blocks.
  * 4. Merges outcomes with identical descriptions from different speakers (synthesis).
  * 5. Applies the opportunity score formula: opportunityScore = I + max(I − S, 0)
- * 6. Places each LLM-provided evidence quote in a segment (id + offsets); quotes that can't be placed are dropped.
+ * 6. Places each LLM-provided evidence quote in the speaker's own segments (id + offsets); quotes that can't be placed are dropped, and an outcome left with no evidence is dropped.
  * 7. Returns an array of JobCards ready for the Pinia store.
  */
 async function runJtbdAnalysis(
@@ -229,12 +230,21 @@ async function runJtbdAnalysis(
   postProgress('scoring', 0.9, 'Calculating Opportunity Scores…');
 
   // Convert outcomes to JobCards, using outcome index as the ID
-  const jobCards: JobCard[] = allOutcomes.map((outcome: LlmOutcome & { speakerId?: string }, idx) => {
+  const placedOutcomes = allOutcomes
+    .map(outcome => ({ outcome, evidence: placeEvidence(outcome) }))
+    .filter(({ evidence }) => evidence.length > 0);
+
+  if (placedOutcomes.length === 0) {
+    postProgress('extracting', 0.85, 'No outcome had evidence in the transcript; deriving fallback outcomes…');
+    const fallbackJobCards = buildFallbackJobCards(segments);
+    postProgress('scoring', 1.0, `Derived ${fallbackJobCards.length} fallback outcome(s)`);
+    return { jobCards: fallbackJobCards, usedFallback: true };
+  }
+
+  const jobCards: JobCard[] = placedOutcomes.map(({ outcome, evidence }, idx) => {
     const importance = clamp(outcome.importance, 1, 10);
     const satisfaction = clamp(outcome.satisfaction, 1, 10);
     const opportunityScore = computeOpportunityScore(importance, satisfaction);
-
-    const evidence = placeEvidence(outcome, segments);
 
     const speakerId = outcome.speakerId ?? 'aggregate';
 
@@ -264,21 +274,11 @@ async function runJtbdAnalysis(
 }
 
 /**
- * Evidence must point at a real segment. Quotes the model invented are dropped;
- * if none is left, the turn's own segments are the evidence.
+ * Evidence must point at a real segment of the outcome's own speaker turn.
+ * Quotes the model invented are dropped; there is no guess at the whole turn.
  */
-function placeEvidence(
-  outcome: LlmOutcome,
-  segments: SpeakerSegment[],
-): Evidence[] {
-  const placed = outcome.evidenceQuotes
-    .map(quote => locateEvidence(quote, segments))
-    .filter((e): e is Evidence => e !== null);
-  if (placed.length > 0) return placed;
-
-  return (outcome.turnSegments ?? [])
-    .map(segment => locateEvidence(segment.text, [segment]))
-    .filter((e): e is Evidence => e !== null);
+function placeEvidence(outcome: LlmOutcome): Evidence[] {
+  return placeQuotes(outcome.evidenceQuotes, outcome.turnSegments ?? []);
 }
 
 function buildFallbackJobCards(segments: SpeakerSegment[]): JobCard[] {
@@ -356,16 +356,14 @@ function normalizeBatchOutcome(outcomes: LlmOutcome[], batch: SpeakerBatch): Llm
   if (outcomes.length === 0) return null;
 
   const primary = selectPrimaryOutcome(outcomes);
-  const combinedTurnText = extractTurnText(batch.text);
 
   return {
     description: primary.description?.trim() || 'Summarized desired outcome from speaker turn',
     importance: clamp(Number(primary.importance) || 6, 1, 10),
     satisfaction: clamp(Number(primary.satisfaction) || 4, 1, 10),
-    evidenceQuotes:
-      Array.isArray(primary.evidenceQuotes) && primary.evidenceQuotes.length > 0
-        ? primary.evidenceQuotes.filter(Boolean).map(quote => quote.trim())
-        : [combinedTurnText],
+    evidenceQuotes: Array.isArray(primary.evidenceQuotes)
+      ? primary.evidenceQuotes.filter(Boolean).map(quote => quote.trim())
+      : [],
     // Enforce strict attribution to the speaker-turn metadata.
     speakerId: batch.speakerId,
     turnSegments: batch.segments,
@@ -396,13 +394,6 @@ function rankOutcome(outcome: LlmOutcome): number {
   const opportunity = computeOpportunityScore(importance, satisfaction);
   const evidenceCount = Array.isArray(outcome.evidenceQuotes) ? outcome.evidenceQuotes.length : 0;
   return opportunity + evidenceCount * 0.1;
-}
-
-function extractTurnText(batchText: string): string {
-  const marker = '| TEXT:';
-  const idx = batchText.indexOf(marker);
-  if (idx === -1) return batchText;
-  return batchText.slice(idx + marker.length).trim();
 }
 
 async function withTimeout<T>(promise: Promise<T>, timeoutMs: number, message: string): Promise<T> {
@@ -454,7 +445,7 @@ interface LlmOutcome {
   satisfaction: number;
   evidenceQuotes: string[];
   speakerId?: string; // Attached during batch processing to track origin
-  turnSegments?: SpeakerSegment[]; // The batch's segments: evidence of last resort
+  turnSegments?: SpeakerSegment[]; // The speaker turn's own segments: the only place evidence can be placed
 }
 
 interface LlmResponse {

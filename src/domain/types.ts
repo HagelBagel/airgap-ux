@@ -23,6 +23,8 @@ export interface Evidence {
   endOffset: number;
   /** Cached copy of segment.text.slice(startOffset, endOffset). */
   text: string;
+  /** 'exact' when the quote was found verbatim (or differing only in case); 'approximate' when only its words matched. */
+  match: 'exact' | 'approximate';
   startTime?: number; // seconds
   endTime?: number;   // seconds
 }

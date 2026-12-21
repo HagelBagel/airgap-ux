@@ -32,6 +32,7 @@ describe('JobCard - Critical Logic', () => {
           speakerId: 'speaker-1',
           startOffset: 0,
           endOffset: 26,
+          match: 'exact',
           text: 'This is important evidence',
           startTime: 10,
           endTime: 15
