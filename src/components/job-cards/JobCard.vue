@@ -185,6 +185,7 @@ function handleCardClick(): void {
     <JobCardEvidencePanel
       v-if="card.evidence.length"
       :evidence="card.evidence"
+      :segments="store.currentProject?.segments"
     />
 
   </article>

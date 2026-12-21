@@ -11,7 +11,7 @@
 import { defineStore } from 'pinia';
 import { ref, readonly } from 'vue';
 
-import type { JobCard, ProcessingStage, ResearchProject, SpeakerSegment } from '../domain/types';
+import type { Evidence, JobCard, ProcessingStage, ResearchProject, SpeakerSegment } from '../domain/types';
 import { computeOpportunityScore } from '../domain/opportunity/opportunityScore';
 import { averageOutcome, hasTension } from '../domain/opportunity/variance';
 import { MOCK_MODE } from '../featureFlags';
@@ -186,10 +186,31 @@ export const useResearchStore = defineStore('research', () => {
    *
    * @param text - Selected transcript text
    * @param speakerId - ID of the speaker who said the text
+   * @param location - Segment and offsets of the selection; no card is created without it
    */
-  function createManualCard(text: string, speakerId: string): void {
+  function createManualCard(
+    text: string,
+    speakerId: string,
+    location?: { segmentId: string; startOffset: number; endOffset: number },
+  ): void {
+    // Evidence must point at a segment; without a location there is nothing to point at.
+    if (!location) return;
     ensureProject();
     
+    const segment = currentProject.value!.segments.find(s => s.id === location.segmentId);
+    // The selection must be exactly what the offsets point at.
+    if (!segment || segment.text.slice(location.startOffset, location.endOffset) !== text) return;
+    const evidence: Evidence[] = [{
+      segmentId: segment.id,
+      speakerId,
+      startOffset: location.startOffset,
+      endOffset: location.endOffset,
+      text,
+      match: 'exact',
+      startTime: segment.startTime,
+      endTime: segment.endTime,
+    }];
+
     const newCard: JobCard = {
       id: crypto.randomUUID(),
       description: 'Manual Entry',
@@ -197,14 +218,14 @@ export const useResearchStore = defineStore('research', () => {
       averageSatisfaction: 5,
       opportunityScore: computeOpportunityScore(5, 5),
       hasTension: false,
-      evidence: [{ speakerId, text }], // Manual entries don't have timestamps
+      evidence,
       speakerOutcomes: [{
         speakerId,
         description: 'Manual Entry',
         importance: 5,
         satisfaction: 5,
         opportunityScore: computeOpportunityScore(5, 5),
-        evidence: [{ speakerId, text }],
+        evidence,
       }],
       hasBeenManuallyEdited: true,
     };

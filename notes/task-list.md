@@ -57,7 +57,9 @@
 - [ ] Support transcript formats beyond plain text (ADR 0001: "other formats later"; HFP-021 brief)
 - [ ] Delete dead code `src/components/power-meter/PowerMeter.vue` (nothing imports it; the power meter is dropped, see `notes/project-brief.md`)
 - [x] Fill in root `GLOSSARY.md`. Created in HFP-004 with User and Project only; still missing: transcript, segment, speaker, tag, insight, evidence, job card, desired outcome, opportunity score, tension
-- [ ] Add segment ID + offsets to the domain `Evidence` type; worker returns them instead of word-overlap matching (ADR 0004) (HFP-014, #37)
+- [x] Add segment ID + offsets to the domain `Evidence` type; worker returns them instead of word-overlap matching (ADR 0004) (HFP-014, #37)
+- [x] Manual cards (`createManualCard`) get no evidence when the selection is not inside one segment of that speaker (e.g. spans two blocks); pass the selected segment id and offsets from the workbench instead (found in HFP-014)
+- [ ] `buildFallbackJobCards` returns a card with `evidence: []` when every segment is shorter than 24 characters, which breaks "scores always carry Evidence"; easier to reach since HFP-014 drops outcomes without evidence (HFP-014 re-review)
 - [ ] Rework `mergeCards` to ADR 0004's merge rule (primary card's rating per participant wins) and compute averages from ratings, not from card averages (HFP-015, #38)
 - [ ] Later: move excerpts from an old transcript version to a new one (re-anchor by exact text, flag misses for review)
 - [x] Block 2: decide whether to remove participant names from `raw_text` / segment text on upload (ADR 0004 consequence). Decided 2026-12-19 in HFP-010 (#33): the server replaces recognised speaker prefixes with `P` labels; built in HFP-011 (#34)
@@ -98,7 +100,7 @@ The app is called **AirGap UX**, not "Sovereign JTBD", and must not use the bran
 - [ ] `ResearchWorkbench.vue` still hard-codes spacing, radius, font size and z-index (`padding: 4px`, `6px 12px`, `1rem`, `border-radius: 6px`, `0.875rem`, `z-index: 1000`) next to tokenised rules; use `--space-*`, `--radius-*`, `--text-*` (HFP-023 review, 2026-12-10)
 - [ ] Use the semantic tokens added in HFP-023 elsewhere: `FileDropzone.vue:175` hard-codes `--c-forest-800` for hover (`--color-accent-hover`), and several components put `--c-white` on an accent background (`--color-on-accent`). The selected transcript block still uses raw `--c-forest-100` (HFP-023 review, 2026-12-10)
 - [x] Decide whether to bring back the "Desired Outcomes / N outcomes" heading that the stub in `a6876f9` added: yes, as an `h2` with the count (HFP-023, #46)
-- [ ] Click-to-scroll (`scrollToEvidence`) still matches evidence case-sensitively with `includes`, so it can miss a block that the highlight (case-insensitive since HFP-009) marks. Use `splitHighlights` or the same matching rule (found 2026-12-09 in HFP-009)
+- [x] Click-to-scroll (`scrollToEvidence`) still matches evidence case-sensitively with `includes`, so it can miss a block that the highlight (case-insensitive since HFP-009) marks. Use `splitHighlights` or the same matching rule (found 2026-12-09 in HFP-009)
 
 ## Analysis re-entry bug (found 2026-11-05)
 
@@ -159,3 +161,4 @@ DONE 00002 - Make media player more compact (maybe resizable?) and remove temp g
 DONE 00001 - Update existing unit tests
 - [ ] `npm run code-quality` does not run `server/`'s own `type-check` (`tsc -p .`), so server type errors only show if someone runs it by hand. Add it to `code-quality` or CI (found in HFP-027 review, 2026-12-10)
 - [ ] Agent pipeline skill, step 6: findings the wrap-up covers (progress log, task-list tick, PR body) go in a separate "Bookkeeping" list, not the S/P triage lists (owner, 2026-12-10)
+- [ ] Mock Mode analysing an uploaded transcript returns evidence with the mock ids seg-1..5, so nothing is highlighted (HFP-014 review P3)

@@ -10,7 +10,7 @@ const card = {
   opportunityScore: 13,
   hasTension: false,
   speakerOutcomes: [],
-  evidence: [{ speakerId: 'Speaker 1', text: 'slow search' }]
+  evidence: [] as Array<{ segmentId: string, speakerId: string, text: string, startOffset: number, endOffset: number }>
 }
 
 vi.mock('../stores/useResearchStore', () => ({
@@ -20,9 +20,14 @@ vi.mock('../stores/useResearchStore', () => ({
   })
 }))
 
+// The card's evidence points at the "slow search" in each text that has one, by segment id and offsets
 async function mountWithActiveCard(texts: string[]) {
+  card.evidence = texts.flatMap((text, i) => {
+    const start = text.toLowerCase().indexOf('slow search')
+    return start === -1 ? [] : [{ segmentId: `seg-${i + 1}`, speakerId: 'Speaker 1', text: text.slice(start, start + 11), startOffset: start, endOffset: start + 11 }]
+  })
   const wrapper = mount(ResearchWorkbench, {
-    props: { transcriptBlocks: texts.map((text) => ({ speakerId: 'Speaker 1', text })) }
+    props: { transcriptBlocks: texts.map((text, i) => ({ segmentId: `seg-${i + 1}`, speakerId: 'Speaker 1', text })) }
   })
   await wrapper.findComponent({ name: 'JobCardsTable' }).vm.$emit('card-hover', 'card-1')
   return wrapper
@@ -39,7 +44,7 @@ describe('ResearchWorkbench - highlighting without v-html', () => {
 
   it('renders markup as literal text when no card is active', () => {
     const wrapper = mount(ResearchWorkbench, {
-      props: { transcriptBlocks: [{ speakerId: 'Speaker 1', text: '<img src=x onerror=alert(1)>' }] }
+      props: { transcriptBlocks: [{ segmentId: 'seg-1', speakerId: 'Speaker 1', text: '<img src=x onerror=alert(1)>' }] }
     })
 
     expect(wrapper.find('.transcript-block p img').exists()).toBe(false)

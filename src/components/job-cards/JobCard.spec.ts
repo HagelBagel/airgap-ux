@@ -28,7 +28,11 @@ describe('JobCard - Critical Logic', () => {
       hasTension: true,
       evidence: [
         {
+          segmentId: 'seg-1',
           speakerId: 'speaker-1',
+          startOffset: 0,
+          endOffset: 26,
+          match: 'exact',
           text: 'This is important evidence',
           startTime: 10,
           endTime: 15

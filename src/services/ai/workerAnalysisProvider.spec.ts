@@ -22,7 +22,7 @@ class MockWorker {
 }
 
 const segments: SpeakerSegment[] = [
-  { speakerId: 'Speaker_01', text: 'Approvals take days.', startTime: 0, endTime: 3 },
+  { id: 'seg-1', speakerId: 'Speaker_01', text: 'Approvals take days.', startTime: 0, endTime: 3 },
 ]
 
 const jobCards: JobCard[] = [{
@@ -32,7 +32,7 @@ const jobCards: JobCard[] = [{
   averageSatisfaction: 2,
   opportunityScore: 16,
   hasTension: false,
-  evidence: [segments[0]!],
+  evidence: [{ segmentId: 'seg-1', speakerId: 'Speaker_01', text: 'Approvals take days.', startOffset: 0, endOffset: 20, match: 'exact', startTime: 0, endTime: 3 }],
   speakerOutcomes: [],
 }]
 

@@ -994,3 +994,23 @@ CSS correctly code-split: `ResearchDashboard-*.css` (11.5 kB) emitted separately
 
 ### Next steps
 - HFP-014 (#37) on `feat/hfp-014-evidence-offsets`, once this is merged.
+
+## 2026-12-21 - HFP-014: evidence points at a segment and offsets (#37)
+
+### Files changed
+- `src/domain/types.ts`: `SpeakerSegment.id`; `Evidence` gets `segmentId`, `startOffset`, `endOffset` (end exclusive, into the segment text) and `match: 'exact' | 'approximate'`. `text` stays a cached copy.
+- `src/domain/evidence/` (new): `locateEvidence` (exact, then case-insensitive with offsets mapped back per character, then word overlap of at least 60%, which is `approximate`; an invented quote gives null), `placeQuotes` (places quotes within the speaker's own turn only, drops the rest), `evidenceQuote` (the slice when it equals `text`, else the cached text).
+- `src/workers/ai.worker.ts`: uses `placeQuotes`; an outcome with no placed evidence is dropped; the whole-turn guess and `matchQuoteToSegment` are gone; if every outcome is dropped, the deterministic fallback cards are used.
+- `src/services/ai/mockData.ts`: segment ids `seg-1`..`seg-5`; evidence built from exact substrings (mock-4 wording shortened).
+- `ResearchWorkbench.vue`: blocks carry `segmentId`; highlight by offsets via `splitByRanges` (moved to `src/domain/transcript/splitByRanges.ts`; `splitHighlights` deleted); `scrollToEvidence` matches by segment id; a manual card passes the selection's segment and offsets.
+- `JobCardEvidencePanel.vue` shows `evidenceQuote` (segments passed by `JobCard.vue`).
+- `useResearchStore.createManualCard(text, speakerId, location?)`: no location, or offsets that don't slice to the text, means no card.
+- `ResearchDashboard.vue` maps the stored segment id through to the worker.
+
+### Key decisions
+- Owner chose option (a) for evidence that can't be placed exactly: flag word-overlap matches `approximate`, no whole-turn guess, drop outcomes without evidence.
+- The prompt doesn't ask the model for ids or offsets (a 0.5B model can't count them); a text search in the turn is the main path.
+- Built through the agent pipeline: A1, A2, A3, one fix round (S1-S6, P1 a, P2, P4). Skipped: S7, S8, P3 (task list), P5. The re-review found that Create Card made no card for Ctrl+A or a triple-click; an extra, owner-approved round fixed it (one clipped range gives the card text and its location; nothing is announced without a card).
+
+### Next steps
+- Open in the PR: a selection that starts in another block is clipped instead of refused. Then HFP-015 (#38) once this is merged.

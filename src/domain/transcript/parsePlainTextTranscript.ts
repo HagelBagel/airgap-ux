@@ -63,7 +63,7 @@ export function parseTranscriptWithOffsets(transcript: string): LocatedSegment[]
  * A "Name: text" line starts a new segment; other non-empty lines continue the
  * previous one. Blank lines are ignored. Segments have no timestamps.
  */
-export function parsePlainTextTranscript(transcript: string): SpeakerSegment[] {
+export function parsePlainTextTranscript(transcript: string): Omit<SpeakerSegment, 'id'>[] {
   return parseTranscriptWithOffsets(transcript).map(segment => ({
     speakerId: segment.speaker ?? UNKNOWN_SPEAKER,
     text: segment.text,

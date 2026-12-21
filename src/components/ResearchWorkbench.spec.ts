@@ -24,6 +24,13 @@ describe('ResearchWorkbench - Critical Logic', () => {
     mockGetSelection.mockReturnValue({
       isCollapsed: false,
       toString: () => 'selected text',
+      // A real range over the paragraph, as the browser gives for a selection inside it
+      rangeCount: 1,
+      getRangeAt: () => {
+        const range = document.createRange()
+        range.selectNodeContents(wrapper.find('.transcript-block p').element)
+        return range
+      },
       removeAllRanges: vi.fn()
     })
   })
@@ -34,8 +41,8 @@ describe('ResearchWorkbench - Critical Logic', () => {
 
   it('renders transcript blocks correctly', () => {
     const mockTranscriptBlocks = [
-      { speakerId: 'Speaker 1', text: 'First block' },
-      { speakerId: 'Speaker 2', text: 'Second block' }
+      { segmentId: 'seg-1', speakerId: 'Speaker 1', text: 'First block' },
+      { segmentId: 'seg-2', speakerId: 'Speaker 2', text: 'Second block' }
     ]
     
     wrapper = mount(ResearchWorkbench, {
@@ -47,7 +54,7 @@ describe('ResearchWorkbench - Critical Logic', () => {
 
   it('emits card creation when text is selected', async () => {
     wrapper = mount(ResearchWorkbench, {
-      props: { transcriptBlocks: [{ speakerId: 'Speaker 1', text: 'Test content' }] }
+      props: { transcriptBlocks: [{ segmentId: 'seg-1', speakerId: 'Speaker 1', text: 'selected text' }] }
     })
 
     const paragraph = wrapper.find('.transcript-block p')
@@ -59,19 +66,19 @@ describe('ResearchWorkbench - Critical Logic', () => {
 
   it('calls store with correct payload when creating card', async () => {
     wrapper = mount(ResearchWorkbench, {
-      props: { transcriptBlocks: [{ speakerId: 'Speaker 1', text: 'Test content' }] }
+      props: { transcriptBlocks: [{ segmentId: 'seg-1', speakerId: 'Speaker 1', text: 'Test content' }] }
     })
 
     // Simulate card creation
-    await wrapper.setData({ showFloatingMenu: true, selectedText: 'test', selectedSpeakerId: 'Speaker 1' })
+    await wrapper.setData({ showFloatingMenu: true, selectedText: 'test', selectedSpeakerId: 'Speaker 1', selectedLocation: { segmentId: 'seg-1', startOffset: 0, endOffset: 4 } })
     await wrapper.find('.create-card-btn').trigger('click')
 
-    expect(mockCreateManualCard).toHaveBeenCalledWith('test', 'Speaker 1')
+    expect(mockCreateManualCard).toHaveBeenCalledWith('test', 'Speaker 1', { segmentId: 'seg-1', startOffset: 0, endOffset: 4 })
   })
 
   it('emits card-hover events with correct payload', async () => {
     wrapper = mount(ResearchWorkbench, {
-      props: { transcriptBlocks: [{ speakerId: 'Speaker 1', text: 'Test content' }] }
+      props: { transcriptBlocks: [{ segmentId: 'seg-1', speakerId: 'Speaker 1', text: 'Test content' }] }
     })
 
     const jobCardsTable = wrapper.findComponent({ name: 'JobCardsTable' })
@@ -85,7 +92,7 @@ describe('ResearchWorkbench - Critical Logic', () => {
 
   it('emits card-click with correct ID', async () => {
     wrapper = mount(ResearchWorkbench, {
-      props: { transcriptBlocks: [{ speakerId: 'Speaker 1', text: 'Test content' }] }
+      props: { transcriptBlocks: [{ segmentId: 'seg-1', speakerId: 'Speaker 1', text: 'Test content' }] }
     })
 
     // Trigger click on the main workbench area to test event propagation

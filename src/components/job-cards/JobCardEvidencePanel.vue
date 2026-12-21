@@ -1,10 +1,17 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import type { Evidence } from '../../domain/types'
+import type { Evidence, SpeakerSegment } from '../../domain/types'
+import { evidenceQuote } from '../../domain/evidence/evidenceQuote'
 
 const props = defineProps<{
   evidence: readonly Evidence[]
+  /** The transcript's segments. With them, quotes are read from the segment by their offsets. */
+  segments?: readonly Pick<SpeakerSegment, 'id' | 'text'>[]
 }>()
+
+function quoteOf(item: Evidence): string {
+  return evidenceQuote(item, props.segments?.find(s => s.id === item.segmentId))
+}
 
 const isOpen = ref(false)
 
@@ -54,7 +61,7 @@ function formatTime(seconds: number): string {
             class="evidence-panel__timestamp"
           >· {{ formatTime(item.startTime) }}</span>
         </span>
-        <blockquote class="evidence-panel__quote">"{{ item.text }}"</blockquote>
+        <blockquote class="evidence-panel__quote">"{{ quoteOf(item) }}"</blockquote>
       </li>
     </ul>
   </div>

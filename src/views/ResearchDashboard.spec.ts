@@ -152,7 +152,7 @@ describe('ResearchDashboard transcripts', () => {
     await wrapper.get('[data-testid="analyze-transcript"]').trigger('click')
 
     expect(transcriptsApi.getTranscript).toHaveBeenCalledWith('p1', 't1')
-    expect(analyze).toHaveBeenCalledWith([{ speakerId: 'P1', text: 'I need speed' }], 'Onboarding')
+    expect(analyze).toHaveBeenCalledWith([{ id: 's1', speakerId: 'P1', text: 'I need speed' }], 'Onboarding')
   })
 
   it('previews a chosen file, uploads only after confirm, then shows the name list; a duplicate shows a warning with no "upload anyway"', async () => {

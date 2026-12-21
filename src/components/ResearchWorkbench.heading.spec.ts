@@ -11,7 +11,7 @@ const makeCard = (id: string) => ({
   opportunityScore: 13,
   hasTension: false,
   speakerOutcomes: [],
-  evidence: [{ speakerId: 'Speaker 1', text: 'slow search' }]
+  evidence: [{ segmentId: 'seg-1', speakerId: 'Speaker 1', text: 'slow search', startOffset: 0, endOffset: 11 }]
 })
 
 vi.mock('../stores/useResearchStore', () => ({
@@ -25,7 +25,7 @@ describe('ResearchWorkbench - results heading', () => {
   // The dashboard page owns the only <h1> (the project name), so the results heading is the next level down.
   it('has a level-2 "Desired Outcomes" heading above the results', () => {
     const wrapper = mount(ResearchWorkbench, {
-      props: { transcriptBlocks: [{ speakerId: 'Speaker 1', text: 'slow search' }] }
+      props: { transcriptBlocks: [{ segmentId: 'seg-1', speakerId: 'Speaker 1', text: 'slow search' }] }
     })
 
     const headings = wrapper.findAll('h1, h2, h3, h4, h5, h6')
@@ -34,7 +34,7 @@ describe('ResearchWorkbench - results heading', () => {
 
   it('shows the outcome count next to the heading', () => {
     const wrapper = mount(ResearchWorkbench, {
-      props: { transcriptBlocks: [{ speakerId: 'Speaker 1', text: 'slow search' }] }
+      props: { transcriptBlocks: [{ segmentId: 'seg-1', speakerId: 'Speaker 1', text: 'slow search' }] }
     })
 
     expect(wrapper.text()).toContain('2 outcomes')
@@ -62,7 +62,7 @@ describe('ResearchWorkbench - results heading', () => {
     const { default: Workbench } = await import('./ResearchWorkbench.vue')
 
     const wrapper = mount(Workbench, {
-      props: { transcriptBlocks: [{ speakerId: 'Speaker 1', text: 'slow search' }] }
+      props: { transcriptBlocks: [{ segmentId: 'seg-1', speakerId: 'Speaker 1', text: 'slow search' }] }
     })
 
     expect(wrapper.text()).toContain('1 outcome')

@@ -5,6 +5,8 @@
 
 /** A speech segment attributed to a single speaker. Text transcripts have no timestamps. */
 export interface SpeakerSegment {
+  /** Stable id of the stored segment (ADR 0004); evidence points at it. */
+  id: string;
   speakerId: string;
   text: string;
   startTime?: number; // seconds
@@ -13,8 +15,16 @@ export interface SpeakerSegment {
 
 /** A verbatim (or near-verbatim) quote used to justify an Importance or Satisfaction score. */
 export interface Evidence {
+  /** The segment the quote comes from. Never empty: unplaceable quotes are dropped. */
+  segmentId: string;
   speakerId: string;
+  /** Offsets into the segment text (UTF-16, end exclusive), as in ADR 0004. */
+  startOffset: number;
+  endOffset: number;
+  /** Cached copy of segment.text.slice(startOffset, endOffset). */
   text: string;
+  /** 'exact' when the quote was found verbatim (or differing only in case); 'approximate' when only its words matched. */
+  match: 'exact' | 'approximate';
   startTime?: number; // seconds
   endTime?: number;   // seconds
 }
