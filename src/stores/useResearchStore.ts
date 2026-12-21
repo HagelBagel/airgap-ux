@@ -11,6 +11,7 @@
 import { defineStore } from 'pinia';
 import { ref, readonly } from 'vue';
 
+import { locateEvidence } from '../domain/evidence/locateEvidence';
 import type { JobCard, ProcessingStage, ResearchProject, SpeakerSegment } from '../domain/types';
 import { computeOpportunityScore } from '../domain/opportunity/opportunityScore';
 import { averageOutcome, hasTension } from '../domain/opportunity/variance';
@@ -190,6 +191,10 @@ export const useResearchStore = defineStore('research', () => {
   function createManualCard(text: string, speakerId: string): void {
     ensureProject();
     
+    // Evidence must point at a segment; a selection that can't be placed gets no evidence.
+    const placed = locateEvidence(text, currentProject.value!.segments.filter(s => s.speakerId === speakerId));
+    const evidence = placed ? [placed] : [];
+
     const newCard: JobCard = {
       id: crypto.randomUUID(),
       description: 'Manual Entry',
@@ -197,14 +202,14 @@ export const useResearchStore = defineStore('research', () => {
       averageSatisfaction: 5,
       opportunityScore: computeOpportunityScore(5, 5),
       hasTension: false,
-      evidence: [{ speakerId, text }], // Manual entries don't have timestamps
+      evidence,
       speakerOutcomes: [{
         speakerId,
         description: 'Manual Entry',
         importance: 5,
         satisfaction: 5,
         opportunityScore: computeOpportunityScore(5, 5),
-        evidence: [{ speakerId, text }],
+        evidence,
       }],
       hasBeenManuallyEdited: true,
     };

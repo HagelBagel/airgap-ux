@@ -227,7 +227,7 @@ describe('ResearchDashboard upload', () => {
 
       await wrapper.get('[data-testid="analyze-transcript"]').trigger('click')
 
-      expect(analyze).toHaveBeenCalledWith([{ speakerId: UNKNOWN_SPEAKER, text: 'I need speed' }], 'Onboarding')
+      expect(analyze).toHaveBeenCalledWith([{ id: 's1', speakerId: UNKNOWN_SPEAKER, text: 'I need speed' }], 'Onboarding')
     })
   })
 

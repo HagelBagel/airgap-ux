@@ -67,6 +67,8 @@ onBeforeUnmount(() => {
 
 // ── Derived UI state ──────────────────────────────────────────────────────────
 
+const transcriptBlocks = computed(() =>
+  (store.currentProject?.segments ?? []).map((s) => ({ segmentId: s.id, speakerId: s.speakerId, text: s.text })))
 const isIdle     = computed(() => store.processingStage === 'idle')
 const hasResults = computed(() =>
   (store.currentProject?.jobCards?.length ?? 0) > 0,
@@ -175,7 +177,7 @@ async function chooseTranscript(id: string): Promise<void> {
 function analyzeSelected(): Promise<void> {
   const transcript = transcripts.selected
   if (!transcript) return Promise.resolve()
-  return runAnalysis(transcript.segments.map((s) => ({ speakerId: s.speakerLabel ?? UNKNOWN_SPEAKER, text: s.text })))
+  return runAnalysis(transcript.segments.map((s) => ({ id: s.id, speakerId: s.speakerLabel ?? UNKNOWN_SPEAKER, text: s.text })))
 }
 
 </script>
@@ -330,7 +332,7 @@ function analyzeSelected(): Promise<void> {
 
         <!-- Results grid: stays visible after processing is done -->
         <section v-if="hasResults" class="dashboard__section">
-          <ResearchWorkbench :transcriptBlocks="store.currentProject?.segments ?? []" />
+          <ResearchWorkbench :transcriptBlocks="transcriptBlocks" />
         </section>
 
         <!-- Empty state after successful processing with no results -->

@@ -31,7 +31,7 @@ function installFakeProvider(): void {
 }
 
 const segments: SpeakerSegment[] = [
-  { speakerId: 'Speaker_01', text: 'Approvals take days.', startTime: 0, endTime: 3 },
+  { id: 'seg-1', speakerId: 'Speaker_01', text: 'Approvals take days.', startTime: 0, endTime: 3 },
 ]
 
 const card: JobCard = {
@@ -41,7 +41,7 @@ const card: JobCard = {
   averageSatisfaction: 2,
   opportunityScore: 16,
   hasTension: false,
-  evidence: [segments[0]!],
+  evidence: [{ segmentId: 'seg-1', speakerId: 'Speaker_01', text: 'Approvals take days.', startOffset: 0, endOffset: 20, startTime: 0, endTime: 3 }],
   speakerOutcomes: [],
 }
 
@@ -99,7 +99,7 @@ describe('useResearchStore.analyzeSegments', () => {
     const store = useResearchStore()
     const first = store.analyzeSegments(segments, 'Interview 1')
     provider.runs[0]!.onProgress({ stage: 'extracting', progress: 0.4 })
-    const other: SpeakerSegment[] = [{ speakerId: 'Speaker_02', text: 'Other.', startTime: 0, endTime: 1 }]
+    const other: SpeakerSegment[] = [{ id: 'seg-2', speakerId: 'Speaker_02', text: 'Other.', startTime: 0, endTime: 1 }]
 
     await expect(store.analyzeSegments(other, 'Interview 2')).rejects.toThrow(/already running/i)
 
@@ -158,14 +158,23 @@ describe('useResearchStore.analyzeSegments', () => {
 describe('useResearchStore.createManualCard', () => {
   beforeEach(installFakeProvider)
 
-  it('adds evidence without inventing timestamps', () => {
+  it('points the evidence at the segment the selection comes from', () => {
+    const store = useResearchStore()
+    void store.analyzeSegments(segments, 'Interview 1')
+
+    store.createManualCard('take days', 'Speaker_01')
+
+    const card = store.currentProject!.jobCards[0]!
+    expect(card.evidence).toMatchObject([{ segmentId: 'seg-1', speakerId: 'Speaker_01', text: 'take days', startOffset: 10, endOffset: 19 }])
+    expect(card.speakerOutcomes[0]!.evidence).toEqual(card.evidence)
+  })
+
+  it('stores no evidence for a selection that is in no segment', () => {
     const store = useResearchStore()
 
     store.createManualCard('Approvals take days.', 'Speaker_01')
 
-    const card = store.currentProject!.jobCards[0]!
-    expect(card.evidence).toEqual([{ speakerId: 'Speaker_01', text: 'Approvals take days.' }])
-    expect(card.speakerOutcomes[0]!.evidence).toEqual(card.evidence)
+    expect(store.currentProject!.jobCards[0]!.evidence).toEqual([])
   })
 })
 

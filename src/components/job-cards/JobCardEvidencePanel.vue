@@ -4,7 +4,17 @@ import type { Evidence } from '../../domain/types'
 
 const props = defineProps<{
   evidence: readonly Evidence[]
+  /** The transcript's segments. With them, quotes are read from the segment by their offsets. */
+  segments?: readonly { id: string, text: string }[]
 }>()
+
+// The quote as the transcript has it: the offsets slice the segment. The cached copy is the fallback
+// when the segment is not at hand or the offsets no longer fit it.
+function quoteOf(item: Evidence): string {
+  const segment = props.segments?.find(s => s.id === item.segmentId)
+  const sliced = segment?.text.slice(item.startOffset, item.endOffset)
+  return sliced ? sliced : item.text
+}
 
 const isOpen = ref(false)
 
@@ -54,7 +64,7 @@ function formatTime(seconds: number): string {
             class="evidence-panel__timestamp"
           >· {{ formatTime(item.startTime) }}</span>
         </span>
-        <blockquote class="evidence-panel__quote">"{{ item.text }}"</blockquote>
+        <blockquote class="evidence-panel__quote">"{{ quoteOf(item) }}"</blockquote>
       </li>
     </ul>
   </div>

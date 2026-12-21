@@ -2,10 +2,10 @@
   <div class="research-workbench">
     <div class="transcript-column">
       <div class="transcript-container">
-        <div v-for="(block, index) in transcriptBlocks" :key="index" class="transcript-block">
+        <div v-for="block in transcriptBlocks" :key="block.segmentId" class="transcript-block" :data-segment-id="block.segmentId">
           <span class="speaker-id">{{ block.speakerId }}</span>
-          <!-- Keep the contents of this <p> on one line: whitespace between the <template>/<mark> nodes would render as extra spaces in the transcript text. -->
-          <p ref="transcriptParagraphs" tabindex="0" @mouseup="handleSelection($event, block.speakerId)" @keyup="handleKeyboardSelection($event, block.speakerId)"><template v-for="(segment, segmentIndex) in highlightSegments(block.text)" :key="segmentIndex"><mark v-if="segment.highlighted" class="highlight-active">{{ segment.text }}</mark><template v-else>{{ segment.text }}</template></template></p>
+          <!-- Keep the contents of this <p> on one line: whitespace between the <mark>/<span> nodes would render as extra spaces in the transcript text. -->
+          <p ref="transcriptParagraphs" tabindex="0" @mouseup="handleSelection($event, block.speakerId)" @keyup="handleKeyboardSelection($event, block.speakerId)"><component :is="segment.highlighted ? 'mark' : 'span'" v-for="(segment, segmentIndex) in highlightSegments(block)" :key="segmentIndex" :class="{ 'highlight-active': segment.highlighted }">{{ segment.text }}</component></p>
         </div>
       </div>
     </div>
@@ -47,9 +47,10 @@
 import { computed, nextTick, ref } from 'vue'
 import JobCardsTable from './job-cards/JobCardsTable.vue'
 import { useResearchStore } from '../stores/useResearchStore'
-import { splitHighlights, type HighlightSegment } from '../domain/transcript/splitHighlights'
+import { splitByRanges, type HighlightSegment } from '../domain/transcript/splitHighlights'
 
 interface TranscriptBlock {
+  segmentId: string
   speakerId: string
   text: string
 }
@@ -81,15 +82,22 @@ const announcement = ref('')
 let focusReturnTarget: HTMLElement | null = null
 let dismissedText = ''
 
-// Pick the active card's evidence and pass it to splitHighlights; the segments are rendered as text nodes, never as HTML
-function highlightSegments(text: string): HighlightSegment[] {
+// Evidence counts only if its offsets still slice the segment text back to the cached text
+function evidenceRanges(block: TranscriptBlock, evidence: readonly { segmentId: string, startOffset: number, endOffset: number, text: string }[]): Array<[number, number]> {
+  return evidence
+    .filter(e => e.segmentId === block.segmentId && block.text.slice(e.startOffset, e.endOffset) === e.text)
+    .map(e => [e.startOffset, e.endOffset])
+}
+
+// Mark the active card's evidence by its offsets in this block's segment; the segments are rendered as text nodes, never as HTML
+function highlightSegments(block: TranscriptBlock): HighlightSegment[] {
+  const text = block.text
   const activeCard = activeCardId.value
     ? jobCards.value.find(card => card.id === activeCardId.value)
     : undefined
   if (!activeCard) return [{ text, highlighted: false }]
 
-  const evidenceTexts = activeCard.evidence.map(e => e.text).filter(Boolean)
-  return splitHighlights(text, evidenceTexts)
+  return splitByRanges(text, evidenceRanges(block, activeCard.evidence))
 }
 
 // Scroll-to-Source functionality
@@ -97,23 +105,14 @@ function scrollToEvidence(cardId: string): void {
   const card = jobCards.value.find(c => c.id === cardId)
   if (!card) return
   
-  // Get all evidence text from the card
-  const evidenceTexts = card.evidence.map(e => e.text).filter(Boolean)
-  if (evidenceTexts.length === 0) return
-  
-  // Find the first transcript block that contains any evidence text
-  const transcriptBlocks = document.querySelectorAll('.transcript-block')
-  
-  for (let i = 0; i < transcriptBlocks.length; i++) {
-    const block = transcriptBlocks[i] as HTMLElement
-    const blockText = block.textContent || ''
-    
-    // Check if this block contains any of the evidence texts
-    const hasEvidence = evidenceTexts.some(evidenceText => 
-      blockText.includes(evidenceText)
-    )
-    
-    if (hasEvidence) {
+  // Find the first transcript block that is the segment of one of the card's evidence items
+  const evidenceSegmentIds = new Set(card.evidence.map(e => e.segmentId))
+  if (evidenceSegmentIds.size === 0) return
+
+  const blockElements = document.querySelectorAll<HTMLElement>('.transcript-block')
+
+  for (const block of blockElements) {
+    if (evidenceSegmentIds.has(block.dataset.segmentId ?? '')) {
       // Scroll to the transcript block smoothly
       block.scrollIntoView({ 
         behavior: 'smooth',

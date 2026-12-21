@@ -994,3 +994,18 @@ CSS correctly code-split: `ResearchDashboard-*.css` (11.5 kB) emitted separately
 
 ### Next steps
 - HFP-014 (#37) on `feat/hfp-014-evidence-offsets`, once this is merged.
+
+## 2026-12-21 - HFP-014: evidence points at a segment and offsets (#37)
+
+### Files changed
+- `src/domain/types.ts`: `SpeakerSegment.id`; `Evidence` gets `segmentId`, `startOffset`, `endOffset` (`text` stays a cached copy).
+- `src/domain/evidence/locateEvidence.ts` (new): exact, then case-insensitive, then word-overlap (at least 60%) placement; returns null for invented quotes.
+- `src/workers/ai.worker.ts`: uses `locateEvidence`, drops unplaceable quotes, falls back to the turn's own segments; the deterministic fallback cards use it too. `matchQuoteToSegment` is gone.
+- `src/services/ai/mockData.ts`: segment ids; evidence built from exact substrings (mock-1..4 wording shortened where it was not contiguous).
+- `ResearchWorkbench.vue`: blocks carry `segmentId`; highlight marks the offsets (checked against the cached text); `scrollToEvidence` matches by segment id. `splitByRanges` added to `splitHighlights.ts`.
+- `JobCardEvidencePanel.vue` reads the quote from the segment by offsets (optional `segments` prop, passed by `JobCard.vue`).
+- `useResearchStore.createManualCard` locates the selection in the project's segments; no match means no evidence.
+- `ResearchDashboard.vue` maps the stored segment id through to the worker.
+
+### Next steps
+- Manual cards from a selection spanning several segments get no evidence; see task list.

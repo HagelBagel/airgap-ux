@@ -22,6 +22,7 @@ import type { WorkerInMessage, WorkerOutMessage } from './messages';
 import type { Evidence, JobCard, SpeakerOutcome, SpeakerSegment } from '../domain/types';
 import { computeOpportunityScore } from '../domain/opportunity/opportunityScore';
 import { batchSegmentsBySpeaker, type SpeakerBatch } from '../services/ai/jtbdExtractionPipeline';
+import { locateEvidence } from '../domain/evidence/locateEvidence';
 import { MOCK_JOB_CARDS } from '../services/ai/mockData';
 
 // ─── Transformers.js v3 environment ───────────────────────────────────────────
@@ -139,7 +140,7 @@ async function handleRunJtbdAnalysis(payload: {
  * 3. Sends each block to the LLM and accumulates outcomes from all blocks.
  * 4. Merges outcomes with identical descriptions from different speakers (synthesis).
  * 5. Applies the opportunity score formula: opportunityScore = I + max(I − S, 0)
- * 6. Matches each LLM-provided evidence quote back to a timestamped segment.
+ * 6. Places each LLM-provided evidence quote in a segment (id + offsets); quotes that can't be placed are dropped.
  * 7. Returns an array of JobCards ready for the Pinia store.
  */
 async function runJtbdAnalysis(
@@ -233,9 +234,7 @@ async function runJtbdAnalysis(
     const satisfaction = clamp(outcome.satisfaction, 1, 10);
     const opportunityScore = computeOpportunityScore(importance, satisfaction);
 
-    const evidence: Evidence[] = outcome.evidenceQuotes.map(quote =>
-      matchQuoteToSegment(quote, segments),
-    );
+    const evidence = placeEvidence(outcome, segments);
 
     const speakerId = outcome.speakerId ?? 'aggregate';
 
@@ -262,6 +261,24 @@ async function runJtbdAnalysis(
 
   postProgress('scoring', 1.0, `Scored ${jobCards.length} Desired Outcomes`);
   return { jobCards, usedFallback: false };
+}
+
+/**
+ * Evidence must point at a real segment. Quotes the model invented are dropped;
+ * if none is left, the turn's own segments are the evidence.
+ */
+function placeEvidence(
+  outcome: LlmOutcome,
+  segments: SpeakerSegment[],
+): Evidence[] {
+  const placed = outcome.evidenceQuotes
+    .map(quote => locateEvidence(quote, segments))
+    .filter((e): e is Evidence => e !== null);
+  if (placed.length > 0) return placed;
+
+  return (outcome.turnSegments ?? [])
+    .map(segment => locateEvidence(segment.text, [segment]))
+    .filter((e): e is Evidence => e !== null);
 }
 
 function buildFallbackJobCards(segments: SpeakerSegment[]): JobCard[] {
@@ -304,14 +321,8 @@ function buildFallbackJobCards(segments: SpeakerSegment[]): JobCard[] {
     const importance = 6;
     const satisfaction = 4;
     const opportunityScore = computeOpportunityScore(importance, satisfaction);
-    const evidence: Evidence[] = [
-      {
-        speakerId: segment.speakerId,
-        text: segment.cleanText,
-        startTime: segment.startTime,
-        endTime: segment.endTime,
-      },
-    ];
+    const located = locateEvidence(segment.cleanText, [segment]);
+    const evidence: Evidence[] = located ? [located] : [];
 
     return {
       id: `jc-fallback-${idx + 1}`,
@@ -357,6 +368,7 @@ function normalizeBatchOutcome(outcomes: LlmOutcome[], batch: SpeakerBatch): Llm
         : [combinedTurnText],
     // Enforce strict attribution to the speaker-turn metadata.
     speakerId: batch.speakerId,
+    turnSegments: batch.segments,
   };
 }
 
@@ -434,33 +446,6 @@ function extractJson<T>(text: string): T | null {
   }
 }
 
-/**
- * Find the transcript segment whose text best matches a given evidence quote.
- * Uses word-overlap (Jaccard-style) scoring for robust fuzzy matching.
- */
-function matchQuoteToSegment(quote: string, segments: SpeakerSegment[]): Evidence {
-  const quoteWords = new Set(quote.toLowerCase().split(/\W+/).filter(Boolean));
-  let bestScore = -1;
-  let bestSegment = segments[0];
-
-  for (const segment of segments) {
-    const segWords = segment.text.toLowerCase().split(/\W+/).filter(Boolean);
-    const overlap  = segWords.filter(w => quoteWords.has(w)).length;
-    const score    = overlap / Math.max(quoteWords.size, 1);
-    if (score > bestScore) {
-      bestScore   = score;
-      bestSegment = segment;
-    }
-  }
-
-  return {
-    speakerId: bestSegment.speakerId,
-    text:      quote,
-    startTime: bestSegment.startTime,
-    endTime:   bestSegment.endTime,
-  };
-}
-
 // ─── Internal types (LLM I/O) ──────────────────────────────────────────────────
 
 interface LlmOutcome {
@@ -469,6 +454,7 @@ interface LlmOutcome {
   satisfaction: number;
   evidenceQuotes: string[];
   speakerId?: string; // Attached during batch processing to track origin
+  turnSegments?: SpeakerSegment[]; // The batch's segments: evidence of last resort
 }
 
 interface LlmResponse {

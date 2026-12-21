@@ -14,7 +14,7 @@ Object.defineProperty(window, 'getSelection', { value: mockGetSelection, writabl
 const originalRangeRect = Range.prototype.getBoundingClientRect as (() => DOMRect) | undefined
 let restoreRange = false
 
-const blocks = [{ speakerId: 'Speaker 1', text: 'Test content' }]
+const blocks = [{ segmentId: 'seg-1', speakerId: 'Speaker 1', text: 'Test content' }]
 
 // Opens the menu with keyboard events only: no mouse events are fired.
 async function openWithKeyboard() {
@@ -123,8 +123,8 @@ describe('ResearchWorkbench - create a job card from the keyboard', () => {
     const wrapper = mount(ResearchWorkbench, {
       props: {
         transcriptBlocks: [
-          { speakerId: 'Speaker 1', text: 'First block' },
-          { speakerId: 'Speaker 2', text: 'Second block' }
+          { segmentId: 'seg-1', speakerId: 'Speaker 1', text: 'First block' },
+          { segmentId: 'seg-2', speakerId: 'Speaker 2', text: 'Second block' }
         ]
       },
       attachTo: document.body
