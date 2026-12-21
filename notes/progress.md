@@ -978,3 +978,19 @@ CSS correctly code-split: `ResearchDashboard-*.css` (11.5 kB) emitted separately
 
 ### Next steps
 - HFP-014 (#37) on `feat/hfp-014-evidence-offsets`, once this is merged.
+
+## 2026-12-21 - HFP-028: timestamped speakers and a metadata block (#84)
+
+### Files changed
+- `src/domain/transcript/speakerPrefix.ts`: `Name [m:ss]:`, `Name [mm:ss]:` and `Name [h:mm:ss]:` (minutes and seconds 00-59, one-digit hours) are speaker prefixes. `prefixModeFor(text)` decides per file: with at least one timestamped prefix, only those count. `replaceSpeakerPrefixes` keeps the timestamp (`P2 [00:07]:`) and drops the text before the first one. New `analyzeSpeakerText` gives the preview the block and the untimestamped speaker-like lines.
+- `src/domain/transcript/parsePlainTextTranscript.ts`: parses the stored text in the same mode, so segments have neither the name nor the timestamp.
+- `src/components/upload/TranscriptUploadPreview.vue`: shows the metadata block as not stored, lists `Ana:`-style lines without a timestamp as stored as written, and shows the "What I need: speed" hint in plain files only.
+- `docs/adr/0004-data-model.md`: "Names in uploaded text" amended.
+- Specs: `speakerPrefix.timestamps`, `.timestampRules`, `.crlf`; `TranscriptUploadPreview.timestamps`, `.timestampRules`; `server/src/transcripts/transcriptsTimestamps`, `transcriptsTimestampRules`.
+
+### Key decisions
+- The server code is unchanged: it already calls the shared functions, so the preview and the server stay in step. `content_hash` is still of the text as received.
+- Built through the agent pipeline: A1, A2, A3, one fix round (S1, S2, S4, P1, P3, P4). Skipped: S3 (the default `'any'` mode is used by tests), P2 (other formats are out of scope), S5 and P5 (both in `docs/shortcuts.md`).
+
+### Next steps
+- HFP-014 (#37) on `feat/hfp-014-evidence-offsets`, once this is merged.

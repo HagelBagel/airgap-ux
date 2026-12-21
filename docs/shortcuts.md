@@ -68,6 +68,10 @@ Known simplifications, taken on purpose. Fixed in the refactor pass of the block
 - **`useProjectsStore.reset()` clearing `inFlight` is untested.** Without it, a `load()` started after a reset, while the old request is still pending, would join the stale promise and load nothing. (HFP-025, 11 Dec)
 - **Workbench colours checked by numbers, not by eye.** HFP-023 contrast ratios were computed from the token hex values; nobody has looked at the new green button, highlight fill and underline in a browser. (HFP-023, 10 Dec)
 - **Keyboard "Create Card" has gaps in its tests.** `ResearchWorkbench.keyboard.spec.ts` mocks `getSelection` (jsdom has no real selection or Tab order). Untested: limiting the card text to the paragraph on the mouse path, mouse-created cards not moving focus, Tab out of the menu closing it, a null `relatedTarget` on focusout being ignored, and real screen-reader output. (HFP-022, 10 Dec)
+- **Upload error path not checked for transcript text in logs.** HFP-028 tests that the metadata block reaches no log on a successful upload; a failing upload (`server/src/app.ts` logs the error) is untested. Today the error carries no text. (HFP-028, 21 Dec)
+
+## Trade-offs and debugging (8 Mar – 11 Apr)
+- **One timestamp-like line switches a whole file to timestamped mode.** A plain file with a line like `Agenda [10:30]: start` loses everything before that line as a "metadata block", and its `Ana:` turns are stored with the name as written. The preview shows both, but it is easy to miss. Guard it, e.g. the first timestamped line must come before any plain speaker, or at least two timestamped lines? (HFP-028, 21 Dec)
 
 ## Resolved
 
