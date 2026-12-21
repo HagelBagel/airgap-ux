@@ -1014,3 +1014,18 @@ CSS correctly code-split: `ResearchDashboard-*.css` (11.5 kB) emitted separately
 
 ### Next steps
 - Open in the PR: a selection that starts in another block is clipped instead of refused. Then HFP-015 (#38) once this is merged.
+
+## 2026-12-21: HFP-015 merge cards by ADR 0004 (#38)
+
+### Files changed
+- `src/domain/opportunity/cardScores.ts` (new, with spec): `deriveCardScores` gives averages, opportunity score and tension from the per-participant ratings; an override wins per field.
+- `src/domain/types.ts`: `JobCard.importanceOverride` / `satisfactionOverride` (nullable).
+- `src/stores/useResearchStore.ts`: `mergeCards` merges per `speakerId` in `cardIds` order (primary's rating wins, the other cards' evidence is appended without duplicates, new participants are moved over; the first card listed wins for a participant on two merged cards). `refreshScores` is the only writer of the card-level numbers (analysis result via `withDerivedScores`, formerly `applyVariance`; merge; slider; manual card). `updateCardScore` now sets the override.
+
+### Key decisions
+- The card-level fields stay on the type (UI and export read them) but are only written by `refreshScores`.
+- Owner decision: on a merge only the primary card's override counts; the merged cards' overrides are dropped.
+- Built through the agent pipeline: A1, A2, A3, one fix round (S2, S4, P1, P3 a, P4). Skipped: S1 (in shortcuts), S3, S6, P2 (task list), S5 (moot after P3), P5.
+
+### Next steps
+- Sliders still set an override with no way to clear it; the existing task-list item about `override_*` covers the API side.

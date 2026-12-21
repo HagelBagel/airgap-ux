@@ -56,6 +56,9 @@ export interface JobCard {
   evidence: Evidence[];
   speakerOutcomes: SpeakerOutcome[];
   hasBeenManuallyEdited?: boolean; // Set to true when manually merged or edited via UI
+  /** Slider overrides (ADR 0004). When set they win over the value computed from the ratings. */
+  importanceOverride?: number | null;
+  satisfactionOverride?: number | null;
 }
 
 /** Recursively readonly view of a type, for code that only reads (e.g. data from the readonly store). */

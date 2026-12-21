@@ -30,6 +30,7 @@ Known simplifications, taken on purpose. Fixed in the refactor pass of the block
 - **Upload flow has no tests.** Checked by hand with two sample files. Acceptance criteria are in the task description. (1 Dec)
 
 ## Trade-offs and debugging (8 Mar – 11 Apr)
+- **Card scores are stored fields, kept right only by convention.** `JobCard.averageImportance`, `averageSatisfaction`, `opportunityScore` and `hasTension` are ordinary writable fields; only `refreshScores` should write them. Make them getters, or derive at read time, before cards are saved (ADR 0004: computed, never stored)? (HFP-015, 21 Dec)
 - **Upload is processed inside the request.** A large transcript may time out. Background job? Not sure yet. (1 Dec)
 - **Errors are only logged to the console.** Nothing tells me when something breaks in production. (1 Dec)
 
