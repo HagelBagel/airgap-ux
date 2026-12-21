@@ -13,7 +13,7 @@ import { ref, readonly } from 'vue';
 
 import type { Evidence, JobCard, ProcessingStage, ResearchProject, SpeakerSegment } from '../domain/types';
 import { computeOpportunityScore } from '../domain/opportunity/opportunityScore';
-import { averageOutcome, hasTension } from '../domain/opportunity/variance';
+import { deriveCardScores } from '../domain/opportunity/cardScores';
 import { MOCK_MODE } from '../featureFlags';
 import type { AnalysisProvider } from '../services/ai/analysisProvider';
 import { WorkerAnalysisProvider } from '../services/ai/workerAnalysisProvider';
@@ -162,7 +162,8 @@ export const useResearchStore = defineStore('research', () => {
 
   /**
    * Manually adjust a job card's Importance or Satisfaction score.
-   * Recomputes the Opportunity Score and re-evaluates tension in place.
+   * Stores the value as an override that wins over the one computed from the
+   * ratings, then re-derives the Opportunity Score.
    * This backs the slider controls in the Evidence Drawer (V1 refinement step).
    */
   function updateCardScore(
@@ -173,12 +174,9 @@ export const useResearchStore = defineStore('research', () => {
     const card = currentProject.value.jobCards.find(c => c.id === cardId);
     if (!card) return;
 
-    const I = patch.importance   ?? card.averageImportance;
-    const S = patch.satisfaction ?? card.averageSatisfaction;
-
-    card.averageImportance   = I;
-    card.averageSatisfaction = S;
-    card.opportunityScore    = computeOpportunityScore(I, S);
+    if (patch.importance !== undefined)   card.importanceOverride   = patch.importance;
+    if (patch.satisfaction !== undefined) card.satisfactionOverride = patch.satisfaction;
+    refreshScores(card);
   }
 
   /**
@@ -282,8 +280,9 @@ export const useResearchStore = defineStore('research', () => {
    *
    * Behavior:
    * - Takes the first cardId as the primary card
-   * - Appends all evidence from secondary cards to the primary's evidence list
-   * - Recalculates average importance and satisfaction across all merged cards
+   * - Merges per participant (ADR 0004): the primary's rating wins, the other
+   *   card's evidence moves onto it, new participants move over
+   * - Re-derives averages, score and tension from the ratings
    * - Removes secondary cards from the jobCards array
    * - Sets hasBeenManuallyEdited flag on the primary card to true
    *
@@ -303,33 +302,23 @@ export const useResearchStore = defineStore('research', () => {
       secondaryIds.has(c.id),
     );
 
-    // Gather all evidence from both primary and secondary cards
-    const allEvidence = [...primaryCard.evidence];
-    const allSpeakerOutcomes = [...primaryCard.speakerOutcomes];
-
+    // ADR 0004: per participant, the primary card's rating wins and the merged
+    // card's excerpts move onto it; a participant only on a merged card moves over.
+    const outcomes = primaryCard.speakerOutcomes.map(o => ({ ...o, evidence: [...o.evidence] }));
     for (const card of cardsToMerge) {
-      allEvidence.push(...card.evidence);
-      allSpeakerOutcomes.push(...card.speakerOutcomes);
+      for (const o of card.speakerOutcomes) {
+        const mine = outcomes.find(x => x.speakerId === o.speakerId);
+        if (mine) mine.evidence.push(...o.evidence);
+        else outcomes.push({ ...o, evidence: [...o.evidence] });
+      }
     }
 
-    // Recalculate averages across all merged cards
-    const importances = cardsToMerge.map(c => c.averageImportance);
-    const satisfactions = cardsToMerge.map(c => c.averageSatisfaction);
-
-    importances.unshift(primaryCard.averageImportance);
-    satisfactions.unshift(primaryCard.averageSatisfaction);
-
-    const avgImportance =
-      importances.reduce((a, b) => a + b, 0) / importances.length;
-    const avgSatisfaction =
-      satisfactions.reduce((a, b) => a + b, 0) / satisfactions.length;
-
-    // Update primary card with merged data
-    primaryCard.evidence = allEvidence;
-    primaryCard.speakerOutcomes = allSpeakerOutcomes;
-    primaryCard.averageImportance = avgImportance;
-    primaryCard.averageSatisfaction = avgSatisfaction;
-    primaryCard.opportunityScore = computeOpportunityScore(avgImportance, avgSatisfaction);
+    primaryCard.evidence = [...primaryCard.evidence, ...cardsToMerge.flatMap(c => c.evidence)];
+    primaryCard.speakerOutcomes = outcomes;
+    // An override on the primary survives; otherwise the first merged card's one is kept.
+    primaryCard.importanceOverride ??= cardsToMerge.find(c => c.importanceOverride != null)?.importanceOverride;
+    primaryCard.satisfactionOverride ??= cardsToMerge.find(c => c.satisfactionOverride != null)?.satisfactionOverride;
+    refreshScores(primaryCard);
     primaryCard.hasBeenManuallyEdited = true;
 
     // Remove secondary cards from the array
@@ -354,24 +343,19 @@ export const useResearchStore = defineStore('research', () => {
   }
 
   /**
-   * For each job card that has multiple speaker outcomes, recompute the
-   * consolidated averages and set hasTension based on the variance rule.
-   * Single-speaker cards pass through unchanged.
+   * The only writer of the card-level numbers: derives them from the ratings
+   * and overrides (see deriveCardScores).
    */
+  function refreshScores(card: JobCard): void {
+    Object.assign(card, deriveCardScores(card));
+  }
+
   function applyVariance(jobCards: JobCard[]): JobCard[] {
     return jobCards.map(card => {
-      if (card.speakerOutcomes.length < 2) return card;
-
-      const avgI = averageOutcome(card.speakerOutcomes, 'importance');
-      const avgS = averageOutcome(card.speakerOutcomes, 'satisfaction');
-
-      return {
-        ...card,
-        averageImportance:   avgI,
-        averageSatisfaction: avgS,
-        opportunityScore:    computeOpportunityScore(avgI, avgS),
-        hasTension:          hasTension(card.speakerOutcomes),
-      };
+      if (!card.speakerOutcomes.length) return card;
+      const copy = { ...card };
+      refreshScores(copy);
+      return copy;
     });
   }
 

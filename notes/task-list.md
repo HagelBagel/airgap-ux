@@ -60,7 +60,7 @@
 - [x] Add segment ID + offsets to the domain `Evidence` type; worker returns them instead of word-overlap matching (ADR 0004) (HFP-014, #37)
 - [x] Manual cards (`createManualCard`) get no evidence when the selection is not inside one segment of that speaker (e.g. spans two blocks); pass the selected segment id and offsets from the workbench instead (found in HFP-014)
 - [ ] `buildFallbackJobCards` returns a card with `evidence: []` when every segment is shorter than 24 characters, which breaks "scores always carry Evidence"; easier to reach since HFP-014 drops outcomes without evidence (HFP-014 re-review)
-- [ ] Rework `mergeCards` to ADR 0004's merge rule (primary card's rating per participant wins) and compute averages from ratings, not from card averages (HFP-015, #38)
+- [x] Rework `mergeCards` to ADR 0004's merge rule (primary card's rating per participant wins) and compute averages from ratings, not from card averages (HFP-015, #38)
 - [ ] Later: move excerpts from an old transcript version to a new one (re-anchor by exact text, flag misses for review)
 - [x] Block 2: decide whether to remove participant names from `raw_text` / segment text on upload (ADR 0004 consequence). Decided 2026-12-19 in HFP-010 (#33): the server replaces recognised speaker prefixes with `P` labels; built in HFP-011 (#34)
 - [ ] Recognise more speaker prefix formats in `parsePlainTextTranscript`, so their names are replaced too: `[00:01] Ana:`, `00:12 Ana:`, `Ana (Acme):`. Found 2026-12-19 in HFP-010
